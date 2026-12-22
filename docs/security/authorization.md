@@ -1,0 +1,13 @@
+# Authorization
+
+- Permission keys live in `packages/contracts/src/permissions.ts`; the API syncs them into the
+  `permissions` table on boot.
+- Routes declare `@RequirePermissions(PERMISSIONS.X)`; the guard rejects with 403 when the
+  membership lacks any listed permission.
+- System roles created per tenant: Owner, Admin, Manager, Cashier, Inventory Manager, Accountant,
+  Sales Staff. System roles cannot be edited or deleted; custom roles can.
+- **Anti-escalation**: when creating/updating roles, inviting or changing members, every granted
+  permission must already be held by the actor (Owners hold all).
+- **Branch scope**: `allBranches` roles see all branches; otherwise only granted branches. Lists are
+  filtered, and direct access to another branch's warehouse/stock returns 403/404.
+- The admin UI hides actions the user cannot perform (`useCan`), but the API is the only enforcement point.

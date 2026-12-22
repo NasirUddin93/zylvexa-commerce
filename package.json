@@ -1,0 +1,33 @@
+{
+  "name": "zylvexa-commerce",
+  "private": true,
+  "description": "Zylvexa Commerce - multi-tenant SaaS commerce & business management platform",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build:packages": "pnpm --filter \"./packages/**\" -r build",
+    "build": "pnpm -r build",
+    "dev": "pnpm build:packages && pnpm -r --parallel --filter \"./apps/**\" dev",
+    "dev:api": "pnpm --filter @zylvexa/api dev",
+    "dev:worker": "pnpm --filter @zylvexa/api dev:worker",
+    "dev:admin": "pnpm --filter @zylvexa/admin dev",
+    "dev:storefront": "pnpm --filter @zylvexa/storefront dev",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @zylvexa/api test",
+    "test:e2e": "pnpm --filter @zylvexa/api test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @zylvexa/api prisma:migrate",
+    "db:deploy": "pnpm --filter @zylvexa/api prisma:deploy",
+    "db:seed": "pnpm --filter @zylvexa/api prisma:seed",
+    "infra:up": "docker compose up -d postgres redis mailpit",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3"
+  }
+}

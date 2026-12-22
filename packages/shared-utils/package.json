@@ -1,0 +1,22 @@
+{
+  "name": "@zylvexa/shared-utils",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure, dependency-free helpers safe to use in both backend and frontends.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "devDependencies": {
+    "@zylvexa/eslint-config": "workspace:*",
+    "@zylvexa/typescript-config": "workspace:*",
+    "eslint": "^9.39.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: zylvexa-api
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: ['api:4000']

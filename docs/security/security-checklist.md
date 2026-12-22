@@ -1,0 +1,14 @@
+# Security checklist
+
+Before each release:
+
+- [ ] `pnpm audit --prod` has no unresolved high/critical issues
+- [ ] New tenant-owned tables have `tenant_id`, `@@unique([tenantId, id])`, composite FKs
+- [ ] New routes have `@RequirePermissions` (or are deliberately `@Public`) and DTO validation
+- [ ] New stock-changing code goes through `StockLedgerService` and is idempotent
+- [ ] Side effects use the outbox, not direct calls inside transactions
+- [ ] No secrets, tokens or personal data in logs, outbox payloads or error messages
+- [ ] Cross-tenant and permission e2e tests added for new endpoints
+- [ ] Production env: strong `JWT_ACCESS_SECRET`, `COOKIE_SECURE=true`, `TRUST_PROXY` set, `SWAGGER_ENABLED=false`, exact `CORS_ORIGINS`
+- [ ] TLS on Nginx, `/api/metrics` not reachable from the internet
+- [ ] Backups taken and a restore drill passed this month

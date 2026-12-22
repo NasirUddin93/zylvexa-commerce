@@ -1,0 +1,33 @@
+{
+  "name": "@zylvexa/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3200",
+    "build": "next build",
+    "start": "next start --port 3200",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@zylvexa/contracts": "workspace:*",
+    "@zylvexa/shared-utils": "workspace:*",
+    "@zylvexa/ui": "workspace:*",
+    "next": "~15.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "server-only": "^0.0.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.14",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.1",
+    "@zylvexa/eslint-config": "workspace:*",
+    "@zylvexa/typescript-config": "workspace:*",
+    "eslint": "^9.39.0",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.9.3"
+  }
+}

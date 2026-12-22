@@ -1,0 +1,35 @@
+import { validateEnv } from './env';
+
+const base = {
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  REDIS_URL: 'redis://localhost:6379',
+  JWT_ACCESS_SECRET: 'x'.repeat(40),
+};
+
+describe('environment validation', () => {
+  it('applies defaults and parses lists/booleans', () => {
+    const env = validateEnv({
+      ...base,
+      CORS_ORIGINS: 'http://a.test, http://b.test',
+      SWAGGER_ENABLED: 'true',
+    });
+    expect(env.CORS_ORIGINS).toEqual(['http://a.test', 'http://b.test']);
+    expect(env.SWAGGER_ENABLED).toBe(true);
+    expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
+  });
+
+  it('rejects weak secrets and missing urls', () => {
+    expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'short' })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => validateEnv({ JWT_ACCESS_SECRET: 'x'.repeat(40) })).toThrow(/DATABASE_URL/);
+  });
+
+  it('refuses placeholder secrets in production', () => {
+    expect(() =>
+      validateEnv({
+        ...base,
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'change-me-access-secret-at-least-32-characters-long',
+      }),
+    ).toThrow(/must be replaced/);
+  });
+});
