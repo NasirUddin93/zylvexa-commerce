@@ -262,12 +262,18 @@ describe('Purchasing (e2e)', () => {
     expect(ret.body.data).toMatchObject({
       number: expect.stringMatching(/^SRN-\d{6}$/),
       supplierId,
+      supplierName: 'Dhaka Traders',
+      goodsReceiptNumber: receipt.body.data.number,
+      purchaseOrderId: id,
+      items: [{ sku: 'RET-1', productName: 'Product RET-1', variantName: 'Default' }],
       subtotal: '90',
       taxTotal: '4.5',
       total: '94.5',
     });
     expect(await onHand(variantId)).toBe(7);
     await send(8).expect(400);
+    const listed = await get('/supplier-returns', { purchaseOrderId: id }).expect(200);
+    expect(listed.body.data.map((r: { id: string }) => r.id)).toEqual([ret.body.data.id]);
 
     // Six units are no longer in stock, so only one of the seven can still go back.
     await adjust(t, owner, tenant.tenantId, tenant.warehouseId, variantId, -6).expect(201);

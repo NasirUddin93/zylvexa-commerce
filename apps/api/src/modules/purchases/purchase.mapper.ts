@@ -8,12 +8,42 @@ import {
 } from '@zylvexa/contracts';
 import { decimalToString, iso } from '../../common/utils/serialize';
 
-/** Line order is stable: UUID v7 ids follow insertion order. */
-export const withItems = { items: { orderBy: { id: 'asc' } } } as const;
+const variant = {
+  select: { sku: true, name: true, product: { select: { name: true } } },
+} as const;
+const names = {
+  supplier: { select: { name: true } },
+  warehouse: { select: { name: true } },
+} as const;
+/** Stable line order: UUID v7 ids follow insertion order. */
+const orderBy = { id: 'asc' } as const;
 
-export type OrderWithItems = Prisma.PurchaseOrderGetPayload<{ include: { items: true } }>;
-export type ReceiptWithItems = Prisma.GoodsReceiptGetPayload<{ include: { items: true } }>;
-export type ReturnWithItems = Prisma.SupplierReturnGetPayload<{ include: { items: true } }>;
+export const orderInclude = {
+  ...names,
+  items: { orderBy, include: { variant } },
+} satisfies Prisma.PurchaseOrderInclude;
+
+export const receiptInclude = {
+  ...names,
+  purchaseOrder: { select: { number: true } },
+  items: { orderBy, include: { variant } },
+} satisfies Prisma.GoodsReceiptInclude;
+
+export const returnInclude = {
+  ...names,
+  goodsReceipt: { select: { number: true, purchaseOrderId: true } },
+  items: { orderBy, include: { goodsReceiptItem: { select: { variant } } } },
+} satisfies Prisma.SupplierReturnInclude;
+
+export type OrderRow = Prisma.PurchaseOrderGetPayload<{ include: typeof orderInclude }>;
+export type ReceiptRow = Prisma.GoodsReceiptGetPayload<{ include: typeof receiptInclude }>;
+export type ReturnRow = Prisma.SupplierReturnGetPayload<{ include: typeof returnInclude }>;
+
+interface VariantNames {
+  sku: string;
+  name: string;
+  product: { name: string };
+}
 
 interface TotalsRow {
   currency: string;
@@ -40,9 +70,12 @@ function totals(row: TotalsRow): PurchaseTotalsDto {
   };
 }
 
-function line(row: LineRow): PurchaseLineDto {
+function line(row: LineRow, v: VariantNames): PurchaseLineDto {
   return {
     variantId: row.variantId,
+    sku: v.sku,
+    productName: v.product.name,
+    variantName: v.name,
     quantity: row.quantity,
     unitCost: decimalToString(row.unitCost),
     taxRate: decimalToString(row.taxRate),
@@ -51,12 +84,14 @@ function line(row: LineRow): PurchaseLineDto {
   };
 }
 
-export function toOrderDto(o: OrderWithItems): PurchaseOrderDto {
+export function toOrderDto(o: OrderRow): PurchaseOrderDto {
   return {
     id: o.id,
     number: o.number,
     supplierId: o.supplierId,
+    supplierName: o.supplier.name,
     warehouseId: o.warehouseId,
+    warehouseName: o.warehouse.name,
     status: o.status,
     ...totals(o),
     expectedOn: o.expectedOn ? o.expectedOn.toISOString().slice(0, 10) : null,
@@ -68,38 +103,45 @@ export function toOrderDto(o: OrderWithItems): PurchaseOrderDto {
     completedAt: iso(o.completedAt),
     cancelledAt: iso(o.cancelledAt),
     createdAt: o.createdAt.toISOString(),
-    items: o.items.map((i) => ({ ...line(i), receivedQuantity: i.receivedQuantity })),
+    items: o.items.map((i) => ({ ...line(i, i.variant), receivedQuantity: i.receivedQuantity })),
   };
 }
 
-export function toReceiptDto(r: ReceiptWithItems): GoodsReceiptDto {
+export function toReceiptDto(r: ReceiptRow): GoodsReceiptDto {
   return {
     id: r.id,
     number: r.number,
     purchaseOrderId: r.purchaseOrderId,
+    purchaseOrderNumber: r.purchaseOrder.number,
     supplierId: r.supplierId,
+    supplierName: r.supplier.name,
     warehouseId: r.warehouseId,
+    warehouseName: r.warehouse.name,
     supplierReference: r.supplierReference,
     ...totals(r),
     note: r.note,
     receivedById: r.receivedById,
     createdAt: r.createdAt.toISOString(),
-    items: r.items.map((i) => ({ ...line(i), returnedQuantity: i.returnedQuantity })),
+    items: r.items.map((i) => ({ ...line(i, i.variant), returnedQuantity: i.returnedQuantity })),
   };
 }
 
-export function toReturnDto(r: ReturnWithItems): SupplierReturnDto {
+export function toReturnDto(r: ReturnRow): SupplierReturnDto {
   return {
     id: r.id,
     number: r.number,
     goodsReceiptId: r.goodsReceiptId,
+    goodsReceiptNumber: r.goodsReceipt.number,
+    purchaseOrderId: r.goodsReceipt.purchaseOrderId,
     supplierId: r.supplierId,
+    supplierName: r.supplier.name,
     warehouseId: r.warehouseId,
+    warehouseName: r.warehouse.name,
     reason: r.reason,
     ...totals(r),
     note: r.note,
     createdById: r.createdById,
     createdAt: r.createdAt.toISOString(),
-    items: r.items.map(line),
+    items: r.items.map((i) => line(i, i.goodsReceiptItem.variant)),
   };
 }

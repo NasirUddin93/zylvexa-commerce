@@ -11,7 +11,7 @@ import { InventoryAccessService } from '../inventory/inventory-access.service';
 import { StockLedgerService } from '../inventory/stock-ledger.service';
 import { type CreateSupplierReturnDto, type ListSupplierReturnsDto } from './dto/purchase.dto';
 import { priceLines } from './purchase-amounts';
-import { type ReceiptWithItems, toReturnDto, withItems } from './purchase.mapper';
+import { receiptInclude, type ReceiptRow, returnInclude, toReturnDto } from './purchase.mapper';
 
 /**
  * Sends received goods back to the supplier at the cost they were received at. Returns do not
@@ -112,7 +112,7 @@ export class SupplierReturnsService {
         tx,
       );
       return toReturnDto(
-        await tx.supplierReturn.findUniqueOrThrow({ where: { id }, include: withItems }),
+        await tx.supplierReturn.findUniqueOrThrow({ where: { id }, include: returnInclude }),
       );
     });
   }
@@ -120,7 +120,7 @@ export class SupplierReturnsService {
   async get(ctx: TenantContext, id: string): Promise<SupplierReturnDto> {
     const row = await this.prisma.supplierReturn.findFirst({
       where: { id, tenantId: ctx.tenantId },
-      include: withItems,
+      include: returnInclude,
     });
     if (!row) throw AppException.notFound('Supplier return');
     await this.access.warehouse(ctx, row.warehouseId);
@@ -132,6 +132,7 @@ export class SupplierReturnsService {
     const where: Prisma.SupplierReturnWhereInput = {
       tenantId: ctx.tenantId,
       goodsReceiptId: q.goodsReceiptId,
+      goodsReceipt: q.purchaseOrderId ? { purchaseOrderId: q.purchaseOrderId } : undefined,
       supplierId: q.supplierId,
       warehouseId: await this.access.warehouseFilter(ctx, q.warehouseId),
       ...(q.search ? { number: { contains: q.search, mode: 'insensitive' } } : {}),
@@ -139,7 +140,7 @@ export class SupplierReturnsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.supplierReturn.findMany({
         where,
-        include: withItems,
+        include: returnInclude,
         orderBy: { createdAt: q.sortOrder ?? 'desc' },
         skip,
         take,
@@ -150,11 +151,14 @@ export class SupplierReturnsService {
   }
 
   /** Row-locks the receipt so concurrent returns cannot send back more than was received. */
-  private async lockReceipt(tx: Tx, ctx: TenantContext, id: string): Promise<ReceiptWithItems> {
+  private async lockReceipt(tx: Tx, ctx: TenantContext, id: string): Promise<ReceiptRow> {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM goods_receipts WHERE id = ${id}::uuid AND tenant_id = ${ctx.tenantId}::uuid FOR UPDATE`;
     if (locked.length === 0) throw AppException.notFound('Goods receipt');
-    const receipt = await tx.goodsReceipt.findUniqueOrThrow({ where: { id }, include: withItems });
+    const receipt = await tx.goodsReceipt.findUniqueOrThrow({
+      where: { id },
+      include: receiptInclude,
+    });
     await this.access.warehouse(ctx, receipt.warehouseId, tx);
     return receipt;
   }

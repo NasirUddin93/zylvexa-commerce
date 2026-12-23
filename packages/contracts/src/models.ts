@@ -216,6 +216,9 @@ export interface PurchaseTotalsDto {
 
 export interface PurchaseLineDto {
   variantId: string;
+  sku: string;
+  productName: string;
+  variantName: string;
   quantity: number;
   unitCost: string;
   taxRate: string;
@@ -227,7 +230,9 @@ export interface PurchaseOrderDto extends PurchaseTotalsDto {
   id: string;
   number: string;
   supplierId: string;
+  supplierName: string;
   warehouseId: string;
+  warehouseName: string;
   status: PurchaseOrderStatus;
   /** Calendar date (YYYY-MM-DD). */
   expectedOn: string | null;
@@ -246,8 +251,11 @@ export interface GoodsReceiptDto extends PurchaseTotalsDto {
   id: string;
   number: string;
   purchaseOrderId: string;
+  purchaseOrderNumber: string;
   supplierId: string;
+  supplierName: string;
   warehouseId: string;
+  warehouseName: string;
   supplierReference: string | null;
   note: string | null;
   receivedById: string;
@@ -259,8 +267,12 @@ export interface SupplierReturnDto extends PurchaseTotalsDto {
   id: string;
   number: string;
   goodsReceiptId: string;
+  goodsReceiptNumber: string;
+  purchaseOrderId: string;
   supplierId: string;
+  supplierName: string;
   warehouseId: string;
+  warehouseName: string;
   reason: SupplierReturnReason;
   note: string | null;
   createdById: string;

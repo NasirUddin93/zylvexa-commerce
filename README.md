@@ -5,9 +5,9 @@ businesses, each with branches, warehouses, staff roles, a product catalog, a st
 own online store.
 
 > Status: **Phases 0–2 of [`plan.md`](plan.md) are implemented** (foundation; authentication,
-> tenants, RBAC, branches, audit; catalog and inventory), plus the **Phase 3 (purchasing) API**.
-> The purchasing admin screens, supplier payments, POS, orders/checkout, payments,
-> shipping/returns, sales reports and SaaS billing (Phases 4–8) are not built yet.
+> tenants, RBAC, branches, audit; catalog and inventory), and **Phase 3 (purchasing)** except
+> supplier payments. POS, orders/checkout, payments, shipping/returns, sales reports and SaaS
+> billing (Phases 4–8) are not built yet.
 
 ## Stack
 

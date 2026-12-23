@@ -17,7 +17,7 @@ import {
 } from './dto/purchase.dto';
 import { priceLines } from './purchase-amounts';
 import { assertOrderTransition } from './purchase-order-state';
-import { type OrderWithItems, toOrderDto, withItems } from './purchase.mapper';
+import { type OrderRow, toOrderDto, orderInclude } from './purchase.mapper';
 
 const toDate = (value: string | null | undefined) => (value ? new Date(value) : value);
 
@@ -122,7 +122,7 @@ export class PurchaseOrdersService {
   async get(ctx: TenantContext, id: string): Promise<PurchaseOrderDto> {
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id, tenantId: ctx.tenantId },
-      include: withItems,
+      include: orderInclude,
     });
     if (!order) throw AppException.notFound('Purchase order');
     await this.access.warehouse(ctx, order.warehouseId);
@@ -141,7 +141,7 @@ export class PurchaseOrdersService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.purchaseOrder.findMany({
         where,
-        include: withItems,
+        include: orderInclude,
         orderBy: { createdAt: q.sortOrder ?? 'desc' },
         skip,
         take,
@@ -152,11 +152,14 @@ export class PurchaseOrdersService {
   }
 
   /** Row-locks the order (serializing receipts and state changes) and checks branch access. */
-  async lock(tx: Tx, ctx: TenantContext, id: string): Promise<OrderWithItems> {
+  async lock(tx: Tx, ctx: TenantContext, id: string): Promise<OrderRow> {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM purchase_orders WHERE id = ${id}::uuid AND tenant_id = ${ctx.tenantId}::uuid FOR UPDATE`;
     if (locked.length === 0) throw AppException.notFound('Purchase order');
-    const order = await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, include: withItems });
+    const order = await tx.purchaseOrder.findUniqueOrThrow({
+      where: { id },
+      include: orderInclude,
+    });
     await this.access.warehouse(ctx, order.warehouseId, tx);
     return order;
   }
@@ -208,7 +211,7 @@ export class PurchaseOrdersService {
 
   private async load(tx: Tx, id: string): Promise<PurchaseOrderDto> {
     return toOrderDto(
-      await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, include: withItems }),
+      await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, include: orderInclude }),
     );
   }
 

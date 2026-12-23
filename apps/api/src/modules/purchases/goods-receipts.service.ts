@@ -13,7 +13,7 @@ import { type ListReceiptsDto, type ReceiveGoodsDto } from './dto/purchase.dto';
 import { priceLines } from './purchase-amounts';
 import { assertOrderTransition, orderStatusAfterReceipt } from './purchase-order-state';
 import { PurchaseOrdersService } from './purchase-orders.service';
-import { toReceiptDto, withItems } from './purchase.mapper';
+import { toReceiptDto, receiptInclude } from './purchase.mapper';
 
 /**
  * Goods receiving. The receipt, the stock ledger entries and the order's received quantities
@@ -118,7 +118,7 @@ export class GoodsReceiptsService {
         tx,
       );
       return toReceiptDto(
-        await tx.goodsReceipt.findUniqueOrThrow({ where: { id }, include: withItems }),
+        await tx.goodsReceipt.findUniqueOrThrow({ where: { id }, include: receiptInclude }),
       );
     });
   }
@@ -126,7 +126,7 @@ export class GoodsReceiptsService {
   async get(ctx: TenantContext, id: string): Promise<GoodsReceiptDto> {
     const receipt = await this.prisma.goodsReceipt.findFirst({
       where: { id, tenantId: ctx.tenantId },
-      include: withItems,
+      include: receiptInclude,
     });
     if (!receipt) throw AppException.notFound('Goods receipt');
     await this.access.warehouse(ctx, receipt.warehouseId);
@@ -152,7 +152,7 @@ export class GoodsReceiptsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.goodsReceipt.findMany({
         where,
-        include: withItems,
+        include: receiptInclude,
         orderBy: { createdAt: q.sortOrder ?? 'desc' },
         skip,
         take,

@@ -155,6 +155,7 @@ export class ListReceiptsDto extends PaginationQueryDto {
 
 export class ListSupplierReturnsDto extends PaginationQueryDto {
   @IsOptional() @IsUUID() goodsReceiptId?: string;
+  @IsOptional() @IsUUID() purchaseOrderId?: string;
   @IsOptional() @IsUUID() supplierId?: string;
   @IsOptional() @IsUUID() warehouseId?: string;
 }
