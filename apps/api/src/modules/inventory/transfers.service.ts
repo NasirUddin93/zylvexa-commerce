@@ -246,7 +246,7 @@ export class TransfersService {
       this.prisma.stockTransfer.findMany({
         where,
         include: { items: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take,
       }),

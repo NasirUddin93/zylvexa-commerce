@@ -7,6 +7,8 @@ export const OUTBOX_ROUTES = {
   'user.password_reset_requested': QUEUES.EMAIL,
   'invitation.created': QUEUES.EMAIL,
   'inventory.low_stock': QUEUES.INVENTORY_ALERT,
+  'order.placed': QUEUES.EMAIL,
+  'order.status_changed': QUEUES.EMAIL,
 } as const satisfies Record<string, QueueName>;
 
 export type OutboxEventType = keyof typeof OUTBOX_ROUTES;

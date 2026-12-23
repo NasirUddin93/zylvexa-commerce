@@ -28,6 +28,7 @@ export class ProductsService {
 
   async list(ctx: TenantContext, q: ListProductsDto): Promise<Paginated<ProductDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const search = q.search?.trim();
     const where: Prisma.ProductWhereInput = {
       tenantId: ctx.tenantId,
@@ -48,7 +49,7 @@ export class ProductsService {
       this.prisma.product.findMany({
         where,
         include: productInclude,
-        orderBy: { [q.sortBy ?? 'createdAt']: q.sortOrder ?? 'desc' },
+        orderBy: [{ [q.sortBy ?? 'createdAt']: sort }, { id: sort }],
         skip,
         take,
       }),

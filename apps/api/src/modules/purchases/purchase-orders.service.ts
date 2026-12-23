@@ -131,6 +131,7 @@ export class PurchaseOrdersService {
 
   async list(ctx: TenantContext, q: ListPurchaseOrdersDto): Promise<Paginated<PurchaseOrderDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where: Prisma.PurchaseOrderWhereInput = {
       tenantId: ctx.tenantId,
       status: q.status,
@@ -142,7 +143,7 @@ export class PurchaseOrdersService {
       this.prisma.purchaseOrder.findMany({
         where,
         include: orderInclude,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

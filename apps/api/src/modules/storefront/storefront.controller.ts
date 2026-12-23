@@ -1,9 +1,10 @@
 import { Controller, Get, Headers, Param, Query } from '@nestjs/common';
-import { ApiHeader, ApiTags } from '@nestjs/swagger';
+import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { STOREFRONT_HOST_HEADER } from '@zylvexa/contracts';
 import { Public } from '../../common/decorators/auth.decorators';
+import { StorefrontHostHeader } from '../../common/decorators/customer.decorators';
 import { Paginated } from '../../common/http/paginated';
 import { StorefrontService } from './storefront.service';
 
@@ -16,11 +17,7 @@ export class StorefrontProductsQuery {
 
 /** Public storefront API. The tenant is resolved from the (validated) storefront host. */
 @ApiTags('Storefront (public)')
-@ApiHeader({
-  name: STOREFRONT_HOST_HEADER,
-  required: true,
-  description: 'Storefront host, e.g. shop-a.zylvexa.com',
-})
+@StorefrontHostHeader()
 @Public()
 @Controller('storefront')
 export class StorefrontController {

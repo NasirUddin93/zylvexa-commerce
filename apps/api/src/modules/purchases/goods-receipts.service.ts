@@ -135,6 +135,7 @@ export class GoodsReceiptsService {
 
   async list(ctx: TenantContext, q: ListReceiptsDto): Promise<Paginated<GoodsReceiptDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where: Prisma.GoodsReceiptWhereInput = {
       tenantId: ctx.tenantId,
       purchaseOrderId: q.purchaseOrderId,
@@ -153,7 +154,7 @@ export class GoodsReceiptsService {
       this.prisma.goodsReceipt.findMany({
         where,
         include: receiptInclude,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

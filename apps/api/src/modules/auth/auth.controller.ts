@@ -12,11 +12,10 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { TENANT_HEADER } from '@zylvexa/contracts';
 import { type CookieOptions, type Request, type Response } from 'express';
 import { AppConfigService } from '../../config/app-config.service';
-import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
+import { AuthThrottle, CurrentUser, Public } from '../../common/decorators/auth.decorators';
 import { ResponseMessage } from '../../common/decorators/http.decorators';
 import { type AuthUser } from '../../common/context/tenant-context';
 import { headerValue } from '../../common/utils/http';
@@ -36,10 +35,6 @@ const REFRESH_COOKIE_PATH = '/api/v1/auth';
 /** Native/POS clients opt in to receiving the refresh token in the body instead of a cookie. */
 const NATIVE_CLIENT_HEADER = 'x-client-type';
 
-const authThrottle = () => ({
-  default: { limit: Number(process.env.AUTH_THROTTLE_LIMIT ?? 10), ttl: 60_000 },
-});
-
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -49,7 +44,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('register')
   @ResponseMessage('Account created')
   async register(
@@ -61,7 +56,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Logged in')
@@ -74,7 +69,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
@@ -133,7 +128,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('forgot-password')
   @HttpCode(HttpStatus.ACCEPTED)
   @ResponseMessage('If the account exists, a reset link has been sent')
@@ -143,7 +138,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Password updated. Please log in again.')
@@ -162,7 +157,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Email verified')
@@ -172,7 +167,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
-  @Throttle(authThrottle())
+  @AuthThrottle()
   @Post('resend-verification')
   @HttpCode(HttpStatus.ACCEPTED)
   @ResponseMessage('Verification email queued')

@@ -10,6 +10,7 @@
 - Invariants that must survive application bugs are enforced in SQL (see the init migration):
   non-negative stock, `reserved <= on_hand`, non-zero movement quantities, distinct transfer
   warehouses, non-negative prices, tax rate 0–100, lowercase emails.
-- `inventory_movements`, `audit_logs`, `pos_payments` and `pos_cash_movements` are **append-only** (triggers reject UPDATE/DELETE).
+- `inventory_movements`, `audit_logs`, `pos_payments`, `pos_cash_movements`, `order_payments` and
+  `order_status_history` are **append-only** (triggers reject UPDATE/DELETE).
 - Human-readable document numbers (e.g. `TRF-000001`) come from `tenant_counters`, incremented
   inside the business transaction.

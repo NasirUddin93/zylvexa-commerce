@@ -17,3 +17,8 @@
   branch, so branch-limited system roles do not have it.
 - **POS**: cashiers hold `pos.sell` and see only their own sessions and sales. Discounts need
   `pos.discount`; terminals and other cashiers' sessions need `pos.manage` (Owner, Admin, Manager).
+- **Online orders**: `orders.read` shows orders of warehouses in the member's branches, `orders.manage`
+  moves, cancels and settles them. Cashiers can look up orders but not change them. Online store
+  settings need `tenant.manage`.
+- **Storefront customers** are not members and hold no permissions. `@CustomerRoute()` replaces the staff
+  guards on their routes, and services filter by tenant **and** customer.

@@ -129,6 +129,7 @@ export class SupplierReturnsService {
 
   async list(ctx: TenantContext, q: ListSupplierReturnsDto): Promise<Paginated<SupplierReturnDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where: Prisma.SupplierReturnWhereInput = {
       tenantId: ctx.tenantId,
       goodsReceiptId: q.goodsReceiptId,
@@ -141,7 +142,7 @@ export class SupplierReturnsService {
       this.prisma.supplierReturn.findMany({
         where,
         include: returnInclude,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

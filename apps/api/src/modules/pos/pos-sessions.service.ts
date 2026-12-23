@@ -6,6 +6,7 @@ import { hasPermission, type TenantContext } from '../../common/context/tenant-c
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated } from '../../common/http/paginated';
 import { nextDocumentNumber } from '../../common/utils/document-number';
+import { assertMoney } from '../../common/utils/money';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
 import { InventoryAccessService } from '../inventory/inventory-access.service';
@@ -24,7 +25,6 @@ import {
   toSalesTotals,
   toSessionDto,
 } from './pos.mapper';
-import { assertMoney } from './sale-amounts';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -171,6 +171,7 @@ export class PosSessionsService {
 
   async list(ctx: TenantContext, q: ListSessionsDto): Promise<Paginated<PosSessionDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where: Prisma.PosSessionWhereInput = {
       tenantId: ctx.tenantId,
       status: q.status,
@@ -183,7 +184,7 @@ export class PosSessionsService {
       this.prisma.posSession.findMany({
         where,
         include: sessionInclude,
-        orderBy: { openedAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ openedAt: sort }, { id: sort }],
         skip,
         take,
       }),

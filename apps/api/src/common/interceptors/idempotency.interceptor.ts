@@ -10,6 +10,7 @@ import { IDEMPOTENCY_HEADER } from '@zylvexa/contracts';
 import { type Request, type Response } from 'express';
 import { catchError, from, mergeMap, type Observable, of, throwError } from 'rxjs';
 import { PrismaService } from '../../database/prisma.service';
+import { type CustomerContext } from '../context/customer-context';
 import { type AuthUser, type TenantContext } from '../context/tenant-context';
 import { AppException } from '../errors/app.exception';
 import { Paginated } from '../http/paginated';
@@ -31,7 +32,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = context
       .switchToHttp()
-      .getRequest<Request & { user?: AuthUser; tenantContext?: TenantContext }>();
+      .getRequest<
+        Request & { user?: AuthUser; tenantContext?: TenantContext; customer?: CustomerContext }
+      >();
     const res = context.switchToHttp().getResponse<Response>();
 
     const key = headerValue(req, IDEMPOTENCY_HEADER);
@@ -42,7 +45,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
         HttpStatus.BAD_REQUEST,
       );
     }
-    const scopeOwnerId = req.tenantContext?.tenantId ?? req.user?.userId;
+    // Customers get their own scope: a key must never replay another customer's order.
+    const scopeOwnerId =
+      req.customer?.customerId ?? req.tenantContext?.tenantId ?? req.user?.userId;
     if (!scopeOwnerId) throw new AppException('UNAUTHENTICATED', 'Authentication required', 401);
 
     const scope = `${req.method} ${String(req.route?.path ?? req.path)}`;

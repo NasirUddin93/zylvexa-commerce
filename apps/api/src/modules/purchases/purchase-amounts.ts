@@ -7,9 +7,7 @@ import {
   roundMoney,
 } from '@zylvexa/shared-utils';
 import { AppException } from '../../common/errors/app.exception';
-
-/** Largest amount that fits NUMERIC(19,4). */
-const MAX_AMOUNT = '999999999999999';
+import { MAX_AMOUNT } from '../../common/utils/money';
 
 export interface CostLine {
   quantity: number;

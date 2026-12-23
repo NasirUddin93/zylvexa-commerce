@@ -1,7 +1,13 @@
 import type {
   AdjustmentReason,
+  CartIssue,
+  CustomerStatus,
   InventoryMovementType,
   MembershipStatus,
+  OrderFulfillmentStatus,
+  OrderPaymentMethod,
+  OrderPaymentStatus,
+  OrderStatus,
   PosCashMovementType,
   PosPaymentMethod,
   PosSessionStatus,
@@ -194,7 +200,8 @@ export interface StockReservationDto {
   status: ReservationStatus;
   referenceType: string;
   referenceId: string;
-  expiresAt: string;
+  /** Null: held until released or consumed. */
+  expiresAt: string | null;
 }
 
 export interface SupplierDto {
@@ -511,4 +518,150 @@ export interface StorefrontTenantDto {
   name: string;
   slug: string;
   currency: string;
+  /** False: the store is a catalog only and checkout is refused. May lag a change by a minute. */
+  acceptsOrders: boolean;
+}
+
+/** How a business sells online. */
+export interface OnlineStoreSettingsDto {
+  acceptsOrders: boolean;
+  /** Warehouse that supplies online orders; null until the store is set up. */
+  warehouseId: string | null;
+  currency: string;
+  /** Flat charge per order, not taxed. */
+  deliveryFee: DecimalString;
+}
+
+/** A shopper's account at one store. */
+export interface CustomerDto {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  status: CustomerStatus;
+  createdAt: string;
+}
+
+/**
+ * Returned on sign-up and sign-in. The storefront server keeps the token in an httpOnly cookie
+ * and sends it as `Authorization: Bearer <token>`.
+ */
+export interface CustomerSessionDto {
+  customer: CustomerDto;
+  token: string;
+  expiresAt: string;
+}
+
+export interface AddressDto {
+  recipientName: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  /** District, state or province. */
+  region: string | null;
+  postalCode: string | null;
+  /** ISO 3166-1 alpha-2, e.g. "BD". */
+  countryCode: string;
+}
+
+export interface CustomerAddressDto extends AddressDto {
+  id: string;
+}
+
+/** A line of a cart or an order. */
+export interface OrderItemDto {
+  variantId: string;
+  sku: string;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  /** Before tax. */
+  unitPrice: DecimalString;
+  taxRate: DecimalString;
+  /** quantity × unitPrice, before discount and tax. */
+  subtotal: DecimalString;
+  discountTotal: DecimalString;
+  taxTotal: DecimalString;
+}
+
+/** total = subtotal − discountTotal + taxTotal + deliveryFee */
+export interface OrderTotalsDto {
+  currency: string;
+  subtotal: DecimalString;
+  discountTotal: DecimalString;
+  taxTotal: DecimalString;
+  deliveryFee: DecimalString;
+  total: DecimalString;
+}
+
+export interface CartItemDto extends OrderItemDto {
+  productSlug: string;
+  imageUrl: string | null;
+  /** UNAVAILABLE lines are left out of the totals. */
+  issue: CartIssue | null;
+}
+
+/** Always priced from the catalog at the time of the request. */
+export interface CartDto extends OrderTotalsDto {
+  items: CartItemDto[];
+  /** True when the store takes orders, the cart is not empty and no line has an issue. */
+  canCheckout: boolean;
+}
+
+export interface OrderSummaryDto extends OrderTotalsDto {
+  id: string;
+  number: string;
+  status: OrderStatus;
+  paymentStatus: OrderPaymentStatus;
+  fulfillmentStatus: OrderFulfillmentStatus;
+  paymentMethod: OrderPaymentMethod;
+  /** Written by the customer at checkout. */
+  note: string | null;
+  createdAt: string;
+  items: OrderItemDto[];
+  shippingAddress: AddressDto;
+}
+
+export interface OrderTimelineEntryDto {
+  status: OrderStatus;
+  at: string;
+}
+
+/** An order as its customer sees it. */
+export interface CustomerOrderDto extends OrderSummaryDto {
+  timeline: OrderTimelineEntryDto[];
+  /** Customers can cancel only until the store confirms the order. */
+  canCancel: boolean;
+}
+
+/** What anyone who knows the order number and phone number may see. */
+export interface OrderTrackingDto {
+  number: string;
+  status: OrderStatus;
+  createdAt: string;
+  timeline: OrderTimelineEntryDto[];
+}
+
+/** An order as staff see it. */
+export interface OrderDto extends OrderSummaryDto {
+  customer: { id: string; name: string; email: string; phone: string | null };
+  warehouseId: string;
+  warehouseName: string;
+  history: {
+    fromStatus: OrderStatus | null;
+    toStatus: OrderStatus;
+    note: string | null;
+    /** Staff member; null when the customer did it. */
+    changedById: string | null;
+    createdAt: string;
+  }[];
+  payments: {
+    id: string;
+    method: OrderPaymentMethod;
+    amount: DecimalString;
+    reference: string | null;
+    receivedById: string;
+    createdAt: string;
+  }[];
 }

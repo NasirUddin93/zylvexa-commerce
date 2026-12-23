@@ -95,7 +95,7 @@ export class AdjustmentsService {
       this.prisma.stockAdjustment.findMany({
         where,
         include: { items: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take,
       }),

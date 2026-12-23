@@ -27,17 +27,12 @@ import {
   type PosPaymentMethod,
   type PosSessionStatus,
 } from '@zylvexa/contracts';
+import { IsMoney } from '../../../common/dto/field.decorators';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
-
-/** Non-negative decimal string. The service also checks the currency's precision. */
-const IsMoney = () =>
-  Matches(/^\d{1,15}(\.\d{1,4})?$/, {
-    message: '$property must be a non-negative decimal string with up to 4 decimals',
-  });
 
 export class CreateTerminalDto {
   /** Warehouse whose stock the terminal sells. Cannot be changed later. */

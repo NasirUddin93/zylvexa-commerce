@@ -1,6 +1,7 @@
 /**
- * Development seed: syncs the permission catalog and creates a demo business with products and
- * opening stock. Idempotent: re-running skips what already exists. Never run against production.
+ * Development seed: syncs the permission catalog and creates a demo business with products,
+ * opening stock and an open online store. Idempotent: re-running skips what already exists.
+ * Never run against production.
  *
  *   pnpm --filter @zylvexa/api prisma:seed
  *
@@ -18,6 +19,7 @@ import { TaxonomyService } from '../src/modules/catalog/taxonomy.service';
 import { ProductsService } from '../src/modules/catalog/products.service';
 import { AdjustmentsService } from '../src/modules/inventory/adjustments.service';
 import { RolesService } from '../src/modules/roles/roles.service';
+import { OnlineStoreService } from '../src/modules/storefront/online-store.service';
 
 const EMAIL = (process.env.SEED_OWNER_EMAIL ?? 'demo-owner@zylvexa.test').toLowerCase();
 const PASSWORD = process.env.SEED_OWNER_PASSWORD ?? 'DemoOwner#2026';
@@ -121,6 +123,11 @@ async function main() {
       note: 'Seed data',
       items,
     } as never);
+    await get(OnlineStoreService).update(ctx, {
+      acceptsOrders: true,
+      warehouseId: warehouse.id,
+      deliveryFee: '60.00',
+    });
 
     console.log(`Seeded tenant "${SLUG}" with ${PRODUCTS.length} products. Login: ${EMAIL}`);
   } finally {

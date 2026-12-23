@@ -3,8 +3,10 @@ import {
   createProduct,
   createTenant,
   createTestApp,
+  importTimes,
   register,
   type TestContext,
+  threePages,
 } from './utils';
 
 describe('Storefront (e2e)', () => {
@@ -70,6 +72,36 @@ describe('Storefront (e2e)', () => {
     expect(variant).toMatchObject({ price: '100', inStock: false });
     expect(variant.costPrice).toBeUndefined();
     expect(res.body.meta).toMatchObject({ page: 1, total: 1 });
+  });
+
+  it('pages through products created at the same time without repeats or gaps', async () => {
+    const { id: tenantId } = await t.prisma.tenant.findUniqueOrThrow({ where: { slug } });
+    const products = await t.prisma.product.createManyAndReturn({
+      data: importTimes().map((createdAt, i) => ({
+        tenantId,
+        name: `Imported ${i}`,
+        slug: `imported-${i}`,
+        status: 'ACTIVE' as const,
+        createdAt,
+      })),
+    });
+    await t.prisma.productVariant.createMany({
+      data: products.map((p) => ({
+        tenantId,
+        productId: p.id,
+        sku: p.slug,
+        name: 'Standard',
+        price: '10',
+        currency: 'BDT',
+      })),
+    });
+    const ids = await threePages((query) =>
+      t
+        .http()
+        .get(`/api/v1/storefront/products?search=imported&${query}`)
+        .set('x-storefront-host', host()),
+    );
+    expect(ids.sort()).toEqual(products.map((p) => p.id).sort());
   });
 
   it('returns 404 for draft products by slug', async () => {

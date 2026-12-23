@@ -1,4 +1,4 @@
-# Entity relationships (Phases 0–4)
+# Entity relationships (Phases 0–5)
 
 ```mermaid
 erDiagram
@@ -47,6 +47,21 @@ erDiagram
   PosSale ||--o{ PosSaleItem : has
   PosSale ||--o{ PosPayment : "paid by"
   ProductVariant ||--o{ PosSaleItem : "sold as"
+  Tenant ||--o| OnlineStoreSettings : "sells online with"
+  Warehouse ||--o{ OnlineStoreSettings : supplies
+  Tenant ||--o{ Customer : "sells to"
+  Customer ||--o{ CustomerSession : has
+  Customer ||--o{ CustomerAddress : saves
+  Customer ||--o| Cart : fills
+  Cart ||--o{ CartItem : has
+  ProductVariant ||--o{ CartItem : "wanted as"
+  Customer ||--o{ Order : places
+  Warehouse ||--o{ Order : fulfills
+  Order ||--o{ OrderItem : has
+  Order ||--|| OrderAddress : "delivered to"
+  Order ||--o{ OrderStatusHistory : records
+  Order ||--o{ OrderPayment : "paid by"
+  ProductVariant ||--o{ OrderItem : "ordered as"
   Tenant ||--o{ AuditLog : records
   Tenant ||--o{ OutboxEvent : emits
 ```

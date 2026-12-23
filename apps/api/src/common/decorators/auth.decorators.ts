@@ -5,6 +5,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { type PermissionKey, TENANT_HEADER } from '@zylvexa/contracts';
 import { type AuthUser, type TenantContext } from '../context/tenant-context';
 
@@ -14,6 +15,10 @@ export const PERMISSIONS_KEY = 'zylvexa:permissions';
 
 /** Opts a route out of authentication. */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
+
+/** Stricter rate limit for routes that check or send credentials. */
+export const AuthThrottle = () =>
+  Throttle({ default: { limit: Number(process.env.AUTH_THROTTLE_LIMIT ?? 10), ttl: 60_000 } });
 
 /**
  * Requires an active tenant membership for the tenant selected in the `x-tenant-id` header,

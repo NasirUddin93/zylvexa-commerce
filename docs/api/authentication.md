@@ -12,6 +12,9 @@
 | `POST /auth/change-password`                           | Revokes other sessions                                |
 | `POST /auth/verify-email`, `/auth/resend-verification` | Email verification                                    |
 
+Customers of a storefront have separate accounts and tokens: see
+[online orders](../architecture/online-orders.md).
+
 ## Tokens
 
 - **Access token**: JWT HS256, 15 minutes, `iss=zylvexa-api`, `aud=zylvexa`, claims `sub` and `sid`.

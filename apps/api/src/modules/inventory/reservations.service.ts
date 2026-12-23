@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type StockReservation } from '@prisma/client';
+import { type ReservationStatus, type StockReservation } from '@prisma/client';
 import { type StockReservationDto } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated } from '../../common/http/paginated';
+import { iso } from '../../common/utils/serialize';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { type CreateReservationDto, type ListReservationsDto } from './dto/inventory.dto';
 import { InventoryAccessService } from './inventory-access.service';
@@ -18,13 +19,27 @@ function toDto(r: StockReservation): StockReservationDto {
     status: r.status,
     referenceType: r.referenceType,
     referenceId: r.referenceId,
-    expiresAt: r.expiresAt.toISOString(),
+    expiresAt: iso(r.expiresAt),
   };
+}
+
+/** Reservations of this type belong to an online order. */
+export const ONLINE_ORDER_REFERENCE = 'online_order';
+
+/** The document that stock is held for. */
+export interface HoldReference {
+  tenantId: string;
+  referenceType: typeof ONLINE_ORDER_REFERENCE;
+  referenceId: string;
 }
 
 /**
  * Stock reservations hold available stock for pending orders/sales. They are released
  * explicitly, consumed (turning into a real stock movement), or expired by the worker.
+ *
+ * `hold`, `releaseHold` and `consumeHold` serve other modules: they cover every line of one
+ * document and run in the caller's transaction, so stock and document always change together.
+ * The caller has already checked access to the warehouse.
  */
 @Injectable()
 export class ReservationsService {
@@ -36,7 +51,63 @@ export class ReservationsService {
     private readonly access: InventoryAccessService,
   ) {}
 
+  /** Holds all items or none. Without `expiresAt` they stay held until released or consumed. */
+  async hold(
+    tx: Tx,
+    ref: HoldReference,
+    warehouseId: string,
+    items: { variantId: string; quantity: number }[],
+    expiresAt: Date | null = null,
+  ): Promise<void> {
+    const sorted = StockLedgerService.sortKeys(items.map((i) => ({ ...i, warehouseId })));
+    for (const { variantId, quantity } of sorted) {
+      await this.ledger.reserve(tx, { tenantId: ref.tenantId, warehouseId, variantId }, quantity);
+    }
+    await tx.stockReservation.createMany({
+      data: sorted.map(({ variantId, quantity }) => ({
+        ...ref,
+        warehouseId,
+        variantId,
+        quantity,
+        expiresAt,
+      })),
+    });
+  }
+
+  /** Makes everything still held for the document available again. */
+  async releaseHold(tx: Tx, ref: HoldReference): Promise<void> {
+    const held = await this.lockHold(tx, ref);
+    for (const r of held) await this.ledger.release(tx, r, r.quantity);
+    await this.closeHold(tx, held, 'RELEASED');
+  }
+
+  /** Takes everything still held for the document out of stock. */
+  async consumeHold(
+    tx: Tx,
+    ref: HoldReference,
+    movement: { note: string; actorId: string | null },
+  ): Promise<void> {
+    const held = await this.lockHold(tx, ref);
+    for (const r of held) {
+      await this.ledger.applyMovement(tx, {
+        tenantId: r.tenantId,
+        warehouseId: r.warehouseId,
+        variantId: r.variantId,
+        quantity: -r.quantity,
+        releaseReserved: r.quantity,
+        type: 'RESERVATION_CONSUMED',
+        referenceType: ref.referenceType,
+        referenceId: ref.referenceId,
+        ...movement,
+      });
+    }
+    await this.closeHold(tx, held, 'CONSUMED');
+  }
+
   async create(ctx: TenantContext, dto: CreateReservationDto): Promise<StockReservationDto> {
+    if (dto.referenceType === ONLINE_ORDER_REFERENCE) {
+      throw AppException.badRequest('Stock for online orders is reserved at checkout');
+    }
     await this.access.warehouse(ctx, dto.warehouseId);
     await this.access.stockVariants(ctx, [dto.variantId]);
     return this.prisma.transaction(async (tx) => {
@@ -101,7 +172,12 @@ export class ReservationsService {
       warehouseId: accessible ? { in: accessible } : undefined,
     };
     const [rows, total] = await this.prisma.$transaction([
-      this.prisma.stockReservation.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
+      this.prisma.stockReservation.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+      }),
       this.prisma.stockReservation.count({ where }),
     ]);
     return new Paginated(rows.map(toDto), page, pageSize, total);
@@ -151,9 +227,33 @@ export class ReservationsService {
     if (rows.length === 0) throw AppException.notFound('Reservation');
     const reservation = await tx.stockReservation.findUniqueOrThrow({ where: { id } });
     await this.access.warehouse(ctx, reservation.warehouseId, tx);
+    if (reservation.referenceType === ONLINE_ORDER_REFERENCE) {
+      throw AppException.conflict(
+        'This stock is held for an online order. Ship or cancel the order instead',
+        [{ orderId: reservation.referenceId }],
+      );
+    }
     if (reservation.status !== 'ACTIVE')
       throw AppException.invalidTransition(reservation.status, target);
     return reservation;
+  }
+
+  /** Active reservations of a document, locked and in the ledger's lock order. */
+  private async lockHold(tx: Tx, ref: HoldReference): Promise<StockReservation[]> {
+    await tx.$queryRaw`
+      SELECT id FROM stock_reservations
+      WHERE tenant_id = ${ref.tenantId}::uuid AND reference_type = ${ref.referenceType}
+        AND reference_id = ${ref.referenceId} AND status = 'ACTIVE'
+      ORDER BY id FOR UPDATE`;
+    const held = await tx.stockReservation.findMany({ where: { ...ref, status: 'ACTIVE' } });
+    return StockLedgerService.sortKeys(held);
+  }
+
+  private async closeHold(tx: Tx, held: StockReservation[], status: ReservationStatus) {
+    await tx.stockReservation.updateMany({
+      where: { id: { in: held.map((r) => r.id) } },
+      data: { status },
+    });
   }
 }
 

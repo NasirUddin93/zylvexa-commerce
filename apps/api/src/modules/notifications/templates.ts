@@ -1,3 +1,5 @@
+import { type OrderStatus } from '@zylvexa/contracts';
+
 /** Plain, dependency-free email templates. User-controlled values are escaped in HTML. */
 const esc = (s: string) =>
   s.replace(
@@ -5,12 +7,27 @@ const esc = (s: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
-function layout(title: string, body: string, link?: { href: string; label: string }) {
+function layout(
+  title: string,
+  body: string,
+  link?: { href: string; label: string },
+  list: string[] = [],
+) {
   const button = link
     ? `<p><a href="${esc(link.href)}" style="background:#0f172a;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${esc(link.label)}</a></p><p style="color:#64748b;font-size:12px">Or open: ${esc(link.href)}</p>`
     : '';
-  return `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto"><h2>${esc(title)}</h2><p>${esc(body)}</p>${button}<p style="color:#94a3b8;font-size:12px">Zylvexa Commerce</p></div>`;
+  const items = list.length ? `<ul>${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+  return `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto"><h2>${esc(title)}</h2><p>${esc(body)}</p>${items}${button}<p style="color:#94a3b8;font-size:12px">Zylvexa Commerce</p></div>`;
 }
+
+/** Steps a customer wants to hear about. Internal steps such as packing send no email. */
+const ORDER_NEWS: Partial<Record<OrderStatus, { subject: string; body: string }>> = {
+  CONFIRMED: { subject: 'confirmed', body: 'has been confirmed and is being prepared.' },
+  SHIPPED: { subject: 'on its way', body: 'has been shipped and is on its way to you.' },
+  DELIVERED: { subject: 'delivered', body: 'has been delivered. Thank you for shopping with us.' },
+  CANCELLED: { subject: 'cancelled', body: 'has been cancelled.' },
+  FAILED: { subject: 'not delivered', body: 'could not be delivered. Please contact the store.' },
+};
 
 export const templates = {
   verifyEmail: (name: string, link: string) => ({
@@ -47,4 +64,23 @@ export const templates = {
       `${sku} has ${available} unit(s) available in ${warehouse} (threshold ${threshold}).`,
     ),
   }),
+  orderPlaced: (store: string, number: string, total: string, items: string[]) => {
+    const body = `${store} received your order ${number}. The total is ${total}, to be paid in cash on delivery.`;
+    return {
+      subject: `${store}: order ${number} received`,
+      text: `${body}\n\n${items.map((i) => `- ${i}`).join('\n')}`,
+      html: layout('Thank you for your order', body, undefined, items),
+    };
+  },
+  /** Null when the customer is not told about this status. */
+  orderStatus: (store: string, number: string, status: OrderStatus) => {
+    const news = ORDER_NEWS[status];
+    if (!news) return null;
+    const body = `Your order ${number} from ${store} ${news.body}`;
+    return {
+      subject: `${store}: order ${number} ${news.subject}`,
+      text: body,
+      html: layout(`Order ${number}`, body),
+    };
+  },
 };

@@ -5,9 +5,13 @@ businesses, each with branches, warehouses, staff roles, a product catalog, a st
 own online store.
 
 > Status: **Phases 0–4 of [`plan.md`](plan.md) are implemented** (foundation; authentication,
-> tenants, RBAC, branches, audit; catalog and inventory; purchasing; point of sale).
-> Orders/checkout, payment gateways, shipping/returns, sales reports and SaaS billing (Phases 5–8)
-> are not built yet.
+> tenants, RBAC, branches, audit; catalog and inventory; purchasing; point of sale), and so is **the
+> API of Phase 5**: customer accounts, cart, checkout with cash on delivery, orders and order
+> tracking ([rules](docs/architecture/online-orders.md)).
+>
+> Not built yet: the Phase 5 storefront pages (sign-in, checkout, account, tracking) and admin
+> screens (orders, customers, online store settings), guest checkout, customer password reset, and
+> Phases 6–8 (payment gateways, couriers, returns and refunds, sales reports, SaaS billing).
 
 ## Stack
 
@@ -65,7 +69,7 @@ verification and invitations appear in Mailpit at http://localhost:8025.
 ```bash
 pnpm lint && pnpm typecheck
 pnpm test                # unit tests
-pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront)
+pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront, online orders, paging)
 ```
 
 ## Containers

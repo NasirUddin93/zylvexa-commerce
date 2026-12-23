@@ -10,9 +10,7 @@ import {
   sumLines,
 } from '@zylvexa/shared-utils';
 import { AppException } from '../../common/errors/app.exception';
-
-/** Largest amount that fits NUMERIC(19,4). */
-const MAX_AMOUNT = '999999999999999';
+import { assertMoney, MAX_AMOUNT } from '../../common/utils/money';
 
 export interface SaleLine extends PriceableLine {
   variantId: string;
@@ -22,15 +20,6 @@ export interface PaymentInput {
   method: PosPaymentMethod;
   amount: string;
   reference?: string;
-}
-
-/** Normalizes an amount, rejecting fractions the currency does not have (e.g. 0.001 BDT). */
-export function assertMoney(value: string, currency: string): string {
-  const rounded = roundMoney(value, currency);
-  if (compareDecimal(rounded, value) !== 0) {
-    throw AppException.badRequest(`Amount has too many decimals for ${currency}`, [{ value }]);
-  }
-  return rounded;
 }
 
 /**

@@ -63,7 +63,7 @@ export class InventoryQueryService {
             },
           },
         },
-        orderBy: [{ warehouseId: 'asc' }, { updatedAt: 'desc' }],
+        orderBy: [{ warehouseId: 'asc' }, { updatedAt: 'desc' }, { id: 'desc' }],
         skip,
         take,
       }),
@@ -97,6 +97,7 @@ export class InventoryQueryService {
     q: ListMovementsDto,
   ): Promise<Paginated<InventoryMovementDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     if (q.warehouseId) await this.access.warehouse(ctx, q.warehouseId);
     const accessible = await this.access.accessibleWarehouseIds(ctx);
     const where: Prisma.InventoryMovementWhereInput = {
@@ -109,7 +110,7 @@ export class InventoryQueryService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.inventoryMovement.findMany({
         where,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

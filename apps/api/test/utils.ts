@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/bootstrap/setup-app';
 import { PrismaService } from '../src/database/prisma.service';
 import { REDIS } from '../src/infrastructure/redis/redis.module';
+import { InvitationsService } from '../src/modules/tenants/invitations.service';
 
 export interface TestContext {
   app: INestApplication;
@@ -140,4 +141,53 @@ export function adjust(
     .set(auth(session, tenantId))
     .set('idempotency-key', key())
     .send({ warehouseId, reason: 'CORRECTION', items: [{ variantId, quantityDelta: delta }] });
+}
+
+/** Registers a user and makes them a member of the tenant with a system role. */
+export async function hire(
+  ctx: TestContext,
+  owner: Session,
+  tenantId: string,
+  roleName: string,
+  branchIds: string[] = [],
+): Promise<Session> {
+  const roles = await ctx.http().get('/api/v1/roles').set(auth(owner, tenantId)).expect(200);
+  const roleId = roles.body.data.find((r: { name: string }) => r.name === roleName).id;
+  const employee = await register(ctx, roleName.replace(/\s/g, '').toLowerCase());
+  const invitation = await ctx
+    .http()
+    .post('/api/v1/invitations')
+    .set(auth(owner, tenantId))
+    .send({ email: employee.email, roleIds: [roleId], branchIds })
+    .expect(201);
+  const issued = await ctx.app.get(InvitationsService).issueToken(invitation.body.data.id);
+  await ctx
+    .http()
+    .post('/api/v1/invitations/accept')
+    .set(auth(employee))
+    .send({ token: issued!.token })
+    .expect(200);
+  return employee;
+}
+
+/**
+ * Creation times of 30 rows, as after an import: all the same except for the last three. Newer rows
+ * at the end make PostgreSQL shuffle the equal ones, unless the query has a tie-breaker.
+ */
+export function importTimes(): Date[] {
+  const now = Date.now();
+  return Array.from({ length: 30 }, (_, i) => new Date(i < 27 ? now : now + i));
+}
+
+/** Ids (or another field) from the first three pages of a list, ten per page. */
+export async function threePages(
+  get: (query: string) => request.Test,
+  field = 'id',
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (const page of [1, 2, 3]) {
+    const res = await get(`pageSize=10&page=${page}`).expect(200);
+    ids.push(...res.body.data.map((row: Record<string, string>) => row[field]));
+  }
+  return ids;
 }

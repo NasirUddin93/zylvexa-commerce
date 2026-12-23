@@ -19,6 +19,7 @@ export class AuditLogsController {
     @Query() q: ListAuditLogsDto,
   ): Promise<Paginated<AuditLogDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where = {
       tenantId: ctx.tenantId,
       action: q.action,
@@ -33,7 +34,7 @@ export class AuditLogsController {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

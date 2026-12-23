@@ -7,6 +7,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { decimalToString } from '../../common/utils/serialize';
 import { PrismaService } from '../../database/prisma.service';
 import { CacheService } from '../../infrastructure/cache/cache.service';
+import { OnlineStoreService } from './online-store.service';
 
 const HOST_RE =
   /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
@@ -29,6 +30,7 @@ export class StorefrontService {
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
     private readonly config: AppConfigService,
+    private readonly onlineStore: OnlineStoreService,
   ) {}
 
   /**
@@ -53,7 +55,13 @@ export class StorefrontService {
         if (domain?.verifiedAt) tenant = domain.tenant;
       }
       if (!tenant || tenant.status !== 'ACTIVE') throw AppException.notFound('Store');
-      return { id: tenant.id, name: tenant.name, slug: tenant.slug, currency: tenant.currency };
+      return {
+        id: tenant.id,
+        name: tenant.name,
+        slug: tenant.slug,
+        currency: tenant.currency,
+        acceptsOrders: OnlineStoreService.isOpen(await this.onlineStore.find(tenant.id)),
+      };
     });
   }
 
@@ -98,7 +106,8 @@ export class StorefrontService {
         this.prisma.product.findMany({
           where,
           include: this.include(),
-          orderBy: { createdAt: 'desc' },
+          // Imported products share a creation time. The id keeps the order the same on every page.
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip,
           take,
         }),
@@ -145,15 +154,19 @@ export class StorefrontService {
     };
   }
 
-  /** In-stock flag per variant (exact quantities are not exposed publicly). */
+  /**
+   * In-stock flag per variant (exact quantities are not exposed publicly). Once the online store
+   * is set up only its warehouse counts, because no other warehouse can supply an order.
+   */
   private async availability(
     tenantId: string,
     variantIds: string[],
   ): Promise<Map<string, boolean>> {
     if (variantIds.length === 0) return new Map();
+    const store = await this.onlineStore.find(tenantId);
     const rows = await this.prisma.inventoryBalance.groupBy({
       by: ['variantId'],
-      where: { tenantId, variantId: { in: variantIds } },
+      where: { tenantId, variantId: { in: variantIds }, warehouseId: store?.warehouseId },
       _sum: { onHand: true, reserved: true },
     });
     return new Map(

@@ -1,5 +1,7 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
+import { type OrderStatus } from '@zylvexa/contracts';
+import { formatMoney } from '@zylvexa/shared-utils';
 import { type Job } from 'bullmq';
 import { AppConfigService } from '../../config/app-config.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -81,6 +83,33 @@ export class EmailProcessor extends WorkerHost {
             `${base}/accept-invitation?token=${issued.token}`,
           ),
         };
+        break;
+      }
+      case 'order.placed':
+      case 'order.status_changed': {
+        // Tenant-scoped job: an order is only ever read together with the event's tenant.
+        const order =
+          tenantId &&
+          (await this.prisma.order.findFirst({
+            where: { id: String(payload.orderId), tenantId },
+            include: {
+              items: { orderBy: { id: 'asc' } },
+              customer: { select: { email: true, tenant: { select: { name: true } } } },
+            },
+          }));
+        if (!order) return 'skipped';
+        const store = order.customer.tenant.name;
+        const mail =
+          type === 'order.placed'
+            ? templates.orderPlaced(
+                store,
+                order.number,
+                formatMoney(order.total.toFixed(), order.currency),
+                order.items.map((i) => `${i.quantity} × ${i.productName} (${i.variantName})`),
+              )
+            : templates.orderStatus(store, order.number, payload.status as OrderStatus);
+        if (!mail) return 'skipped';
+        message = { to: order.customer.email, template: type.replace(/[._]/g, '-'), ...mail };
         break;
       }
       default:

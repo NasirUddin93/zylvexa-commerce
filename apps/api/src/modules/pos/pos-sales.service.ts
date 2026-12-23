@@ -132,6 +132,7 @@ export class PosSalesService {
 
   async list(ctx: TenantContext, q: ListSalesDto): Promise<Paginated<PosSaleDto>> {
     const { page, pageSize, skip, take } = q.pagination;
+    const sort = q.sortOrder ?? 'desc';
     const where: Prisma.PosSaleWhereInput = {
       tenantId: ctx.tenantId,
       sessionId: q.sessionId,
@@ -143,7 +144,7 @@ export class PosSalesService {
       this.prisma.posSale.findMany({
         where,
         include: saleInclude,
-        orderBy: { createdAt: q.sortOrder ?? 'desc' },
+        orderBy: [{ createdAt: sort }, { id: sort }],
         skip,
         take,
       }),

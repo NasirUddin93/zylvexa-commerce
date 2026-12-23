@@ -1,4 +1,5 @@
-import { assertMoney, priceSale, settlePayments } from './sale-amounts';
+import { assertMoney } from '../../common/utils/money';
+import { priceSale, settlePayments } from './sale-amounts';
 
 const line = (over: object = {}) => ({
   variantId: 'v1',

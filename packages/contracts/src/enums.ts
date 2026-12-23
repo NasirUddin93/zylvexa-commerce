@@ -82,7 +82,7 @@ export type PosPaymentMethod = (typeof POS_PAYMENT_METHODS)[number];
 export const POS_CASH_MOVEMENT_TYPES = ['CASH_IN', 'CASH_OUT'] as const;
 export type PosCashMovementType = (typeof POS_CASH_MOVEMENT_TYPES)[number];
 
-/** Order lifecycle (Phase 5). Payment/fulfillment status are modeled separately. */
+/** Order lifecycle. Payment and fulfillment status are modeled separately. */
 export const ORDER_STATUSES = [
   'PENDING',
   'CONFIRMED',
@@ -96,3 +96,20 @@ export const ORDER_STATUSES = [
   'PARTIALLY_RETURNED',
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const ORDER_PAYMENT_STATUSES = ['UNPAID', 'PAID'] as const;
+export type OrderPaymentStatus = (typeof ORDER_PAYMENT_STATUSES)[number];
+
+/** FULFILLED: the goods have left the warehouse. */
+export const ORDER_FULFILLMENT_STATUSES = ['UNFULFILLED', 'FULFILLED'] as const;
+export type OrderFulfillmentStatus = (typeof ORDER_FULFILLMENT_STATUSES)[number];
+
+export const ORDER_PAYMENT_METHODS = ['CASH_ON_DELIVERY'] as const;
+export type OrderPaymentMethod = (typeof ORDER_PAYMENT_METHODS)[number];
+
+export const CUSTOMER_STATUSES = ['ACTIVE', 'DISABLED'] as const;
+export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
+
+/** Why a cart line cannot be ordered right now. */
+export const CART_ISSUES = ['UNAVAILABLE', 'INSUFFICIENT_STOCK'] as const;
+export type CartIssue = (typeof CART_ISSUES)[number];

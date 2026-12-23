@@ -17,7 +17,10 @@
   `<slug>.<STOREFRONT_ROOT_DOMAIN>` or a verified `TenantDomain`. Custom domains are verified by a
   DNS TXT record `_zylvexa.<domain>` = `zylvexa-verify=<token>`. Only ACTIVE products/variants of
   ACTIVE tenants are exposed, and cost price is never returned.
+- **Customers**: a storefront customer belongs to one tenant. `CustomerAuthGuard` takes the tenant from
+  the host and finds the session only within it, so a token from one store is invalid at another
+  (see [online orders](online-orders.md)).
 - **Caching**: cache keys are namespaced per tenant with a version counter
   (`CacheService.bump(tenantId, ns)`) so invalidation is O(1) and cannot leak across tenants.
 - **Tests**: `test/tenancy.e2e-spec.ts` covers cross-tenant reads/writes, forged tenant headers,
-  branch restrictions, and privilege escalation.
+  branch restrictions, and privilege escalation. `test/orders.e2e-spec.ts` covers customers of two stores.

@@ -1,11 +1,12 @@
-// Zylvexa Commerce — PostgreSQL schema (Phases 0–4)
+// Zylvexa Commerce — PostgreSQL schema (Phases 0–5)
 //
 // Conventions (see docs/database/schema-conventions.md):
 //   * UUIDv7 primary keys, snake_case tables/columns, timestamptz in UTC.
 //   * Every tenant-owned table carries tenant_id; tenant-owned relations use
 //     composite foreign keys (tenant_id, x_id) so rows from two tenants can never be linked.
 //   * Money is NUMERIC with an explicit currency column. Never floating point.
-//   * inventory_movements and audit_logs are append-only (enforced by DB triggers).
+//   * Ledgers and histories (inventory_movements, audit_logs, payments…) are append-only
+//     (enforced by DB triggers).
 
 generator client {
   provider      = "prisma-client-js"
@@ -127,6 +128,8 @@ model Tenant {
   auditLogs   AuditLog[]
   counters    TenantCounter[]
   suppliers   Supplier[]
+  customers   Customer[]
+  onlineStore OnlineStoreSettings?
 
   @@map("tenants")
 }
@@ -159,7 +162,7 @@ model TenantSetting {
   @@map("tenant_settings")
 }
 
-/// Per-tenant sequential counters (transfer numbers, later order numbers).
+/// Per-tenant sequential counters (transfer numbers, order numbers…).
 model TenantCounter {
   tenantId String @map("tenant_id") @db.Uuid
   key      String @db.VarChar(50)
@@ -327,6 +330,8 @@ model Warehouse {
   posTerminals    PosTerminal[]
   posSessions     PosSession[]
   posSales        PosSale[]
+  onlineStores    OnlineStoreSettings[]
+  orders          Order[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -445,6 +450,8 @@ model ProductVariant {
   purchaseOrderItems PurchaseOrderItem[]
   goodsReceiptItems  GoodsReceiptItem[]
   posSaleItems       PosSaleItem[]
+  cartItems          CartItem[]
+  orderItems         OrderItem[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -625,7 +632,8 @@ model StockReservation {
   status        ReservationStatus @default(ACTIVE)
   referenceType String            @map("reference_type") @db.VarChar(50)
   referenceId   String            @map("reference_id") @db.VarChar(100)
-  expiresAt     DateTime          @map("expires_at") @db.Timestamptz(3)
+  /// Null: held until released or consumed, e.g. a cash-on-delivery order.
+  expiresAt     DateTime?         @map("expires_at") @db.Timestamptz(3)
   createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1047,6 +1055,279 @@ model PosCashMovement {
   @@map("pos_cash_movements")
 }
 
+// ───────────────────────────── Online store ─────────────────────────────
+
+/// How a tenant sells online. Without a row the storefront is a catalog only.
+model OnlineStoreSettings {
+  tenantId      String   @id @map("tenant_id") @db.Uuid
+  acceptsOrders Boolean  @default(false) @map("accepts_orders")
+  /// Supplies every online order and decides what the storefront shows as in stock.
+  warehouseId   String   @map("warehouse_id") @db.Uuid
+  currency      String   @db.Char(3)
+  /// Flat charge per order. It is not taxed.
+  deliveryFee   Decimal  @default(0) @map("delivery_fee") @db.Decimal(19, 4)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+
+  @@map("online_store_settings")
+}
+
+enum CustomerStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// A shopper of one tenant. The same email at two tenants is two unrelated accounts, and neither
+/// has anything to do with `users`, who run businesses.
+model Customer {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  email            String         @db.VarChar(254)
+  passwordHash     String         @map("password_hash")
+  name             String         @db.VarChar(120)
+  phone            String?        @db.VarChar(30)
+  status           CustomerStatus @default(ACTIVE)
+  failedLoginCount Int            @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?      @map("locked_until") @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions  CustomerSession[]
+  addresses CustomerAddress[]
+  cart      Cart?
+  orders    Order[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+  @@index([tenantId, createdAt])
+  @@map("customers")
+}
+
+/// A signed-in device. Only the SHA-256 hash of the token is stored; signing out deletes the row.
+model CustomerSession {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash") @db.Char(64)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@map("customer_sessions")
+}
+
+/// Address book. Orders keep their own copy in order_addresses.
+model CustomerAddress {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  recipientName String   @map("recipient_name") @db.VarChar(120)
+  phone         String   @db.VarChar(30)
+  line1         String   @db.VarChar(200)
+  line2         String?  @db.VarChar(200)
+  city          String   @db.VarChar(100)
+  /// District, state or province.
+  region        String?  @db.VarChar(100)
+  postalCode    String?  @map("postal_code") @db.VarChar(20)
+  /// ISO 3166-1 alpha-2, e.g. "BD".
+  countryCode   String   @map("country_code") @db.Char(2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@map("customer_addresses")
+}
+
+/// One cart per customer. It holds no prices: those always come from the catalog.
+model Cart {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer Customer   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Cascade)
+  items    CartItem[]
+
+  @@unique([tenantId, customerId])
+  @@unique([tenantId, id])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  cartId    String   @map("cart_id") @db.Uuid
+  variantId String   @map("variant_id") @db.Uuid
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cart    Cart           @relation(fields: [tenantId, cartId], references: [tenantId, id], onDelete: Cascade)
+  variant ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([cartId, variantId])
+  @@index([tenantId, variantId])
+  @@map("cart_items")
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  FAILED
+  RETURNED
+  PARTIALLY_RETURNED
+}
+
+enum OrderPaymentStatus {
+  UNPAID
+  PAID
+}
+
+/// FULFILLED means the goods have left the warehouse and the stock ledger.
+enum OrderFulfillmentStatus {
+  UNFULFILLED
+  FULFILLED
+}
+
+enum OrderPaymentMethod {
+  CASH_ON_DELIVERY
+}
+
+/// total = subtotal − discount_total + tax_total + delivery_fee. Prices exclude tax.
+/// Stock is held by stock_reservations with reference_type "online_order" and this id.
+model Order {
+  id                String                 @id @default(uuid(7)) @db.Uuid
+  tenantId          String                 @map("tenant_id") @db.Uuid
+  number            String                 @db.VarChar(30)
+  customerId        String                 @map("customer_id") @db.Uuid
+  warehouseId       String                 @map("warehouse_id") @db.Uuid
+  status            OrderStatus            @default(PENDING)
+  paymentStatus     OrderPaymentStatus     @default(UNPAID) @map("payment_status")
+  fulfillmentStatus OrderFulfillmentStatus @default(UNFULFILLED) @map("fulfillment_status")
+  paymentMethod     OrderPaymentMethod     @map("payment_method")
+  currency          String                 @db.Char(3)
+  subtotal          Decimal                @db.Decimal(19, 4)
+  discountTotal     Decimal                @map("discount_total") @db.Decimal(19, 4)
+  taxTotal          Decimal                @map("tax_total") @db.Decimal(19, 4)
+  deliveryFee       Decimal                @map("delivery_fee") @db.Decimal(19, 4)
+  total             Decimal                @db.Decimal(19, 4)
+  /// Written by the customer at checkout.
+  note              String?                @db.VarChar(500)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer  Customer             @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  warehouse Warehouse            @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  address   OrderAddress?
+  items     OrderItem[]
+  history   OrderStatusHistory[]
+  payments  OrderPayment[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, customerId, createdAt])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, warehouseId, createdAt])
+  @@map("orders")
+}
+
+/// Names, price, cost and tax are copied from the catalog so later edits never alter history.
+model OrderItem {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  orderId       String  @map("order_id") @db.Uuid
+  variantId     String  @map("variant_id") @db.Uuid
+  sku           String  @db.VarChar(64)
+  productName   String  @map("product_name") @db.VarChar(200)
+  variantName   String  @map("variant_name") @db.VarChar(200)
+  quantity      Int
+  unitPrice     Decimal @map("unit_price") @db.Decimal(19, 4)
+  unitCost      Decimal @map("unit_cost") @db.Decimal(19, 4)
+  taxRate       Decimal @map("tax_rate") @db.Decimal(7, 4)
+  /// quantity × unit_price, before discount and tax.
+  subtotal      Decimal @db.Decimal(19, 4)
+  discountTotal Decimal @map("discount_total") @db.Decimal(19, 4)
+  taxTotal      Decimal @map("tax_total") @db.Decimal(19, 4)
+
+  order   Order          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([orderId, variantId])
+  @@index([tenantId, variantId])
+  @@map("order_items")
+}
+
+/// Where the order goes, as entered at checkout.
+model OrderAddress {
+  orderId       String  @id @map("order_id") @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  recipientName String  @map("recipient_name") @db.VarChar(120)
+  phone         String  @db.VarChar(30)
+  line1         String  @db.VarChar(200)
+  line2         String? @db.VarChar(200)
+  city          String  @db.VarChar(100)
+  region        String? @db.VarChar(100)
+  postalCode    String? @map("postal_code") @db.VarChar(20)
+  countryCode   String  @map("country_code") @db.Char(2)
+
+  order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, orderId])
+  @@map("order_addresses")
+}
+
+/// Append-only timeline of the order status.
+model OrderStatusHistory {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  orderId     String       @map("order_id") @db.Uuid
+  /// Null for the entry written at checkout.
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  /// Internal: customers see the status and time only.
+  note        String?      @db.VarChar(500)
+  /// Staff member; null when the customer did it.
+  changedById String?      @map("changed_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, orderId])
+  @@map("order_status_history")
+}
+
+/// Append-only. Money received for an order, in the order's currency.
+model OrderPayment {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  orderId      String             @map("order_id") @db.Uuid
+  method       OrderPaymentMethod
+  amount       Decimal            @db.Decimal(19, 4)
+  /// Receipt or remittance number.
+  reference    String?            @db.VarChar(100)
+  receivedById String             @map("received_by_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, orderId])
+  @@map("order_payments")
+}
+
 // ───────────────────────────── Audit & operations ─────────────────────────────
 
 /// Append-only. UPDATE/DELETE are rejected by a trigger.
@@ -1077,7 +1358,7 @@ enum IdempotencyStatus {
 
 model IdempotencyKey {
   id             String            @id @default(uuid(7)) @db.Uuid
-  /// Tenant id, or the user id for operations outside a tenant.
+  /// Tenant id, customer id for storefront requests, or user id for operations outside a tenant.
   scopeOwnerId   String            @map("scope_owner_id") @db.Uuid
   scope          String            @db.VarChar(120)
   key            String            @db.VarChar(120)
