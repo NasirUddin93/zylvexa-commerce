@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProductGrid } from '@/components/product-card';
 import { getCategories, getProducts, getStore } from '@/lib/api';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function HomePage() {
   const store = await getStore();

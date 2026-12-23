@@ -3,14 +3,18 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CartCount } from '@/features/cart/cart-count';
 import { getStore } from '@/lib/api';
+import { siteOrigin } from '@/lib/seo';
 import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const store = await getStore();
   if (!store) return { title: 'Store not found', robots: { index: false } };
   return {
+    // Makes canonical and social media links absolute, on the address the store is visited at.
+    metadataBase: new URL(await siteOrigin()),
     title: { default: store.name, template: `%s · ${store.name}` },
     description: `Shop online at ${store.name}`,
+    openGraph: { type: 'website', siteName: store.name },
   };
 }
 

@@ -10,5 +10,7 @@ Before each release:
 - [ ] No secrets, tokens or personal data in logs, outbox payloads or error messages
 - [ ] Cross-tenant and permission e2e tests added for new endpoints
 - [ ] Production env: strong `JWT_ACCESS_SECRET`, `COOKIE_SECURE=true`, `TRUST_PROXY` set, `SWAGGER_ENABLED=false`, exact `CORS_ORIGINS`
+- [ ] The storefront is reachable only through Nginx, which adds the visitor to `X-Forwarded-For`. The
+      storefront passes it on, and the API counts rate limits per visitor with it
 - [ ] TLS on Nginx, `/api/metrics` not reachable from the internet
 - [ ] Backups taken and a restore drill passed this month

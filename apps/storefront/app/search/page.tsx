@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Pager } from '@/components/pager';
 import { ProductGrid } from '@/components/product-card';
 import { getProducts } from '@/lib/api';
+import { parsePage } from '@/lib/seo';
 
 export const metadata: Metadata = { title: 'Search', robots: { index: false } };
 
@@ -13,7 +14,7 @@ export default async function SearchPage({
   const { q = '', page } = await searchParams;
   const query = q.slice(0, 100);
   const { items, meta } = query
-    ? await getProducts({ search: query, page: Number(page) || 1, pageSize: 24 })
+    ? await getProducts({ search: query, page: parsePage(page), pageSize: 24 })
     : { items: [], meta: null };
   return (
     <>

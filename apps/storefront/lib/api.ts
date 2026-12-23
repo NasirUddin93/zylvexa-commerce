@@ -38,8 +38,14 @@ export async function requestHost(): Promise<string> {
 }
 
 async function call<T>(path: string): Promise<ApiSuccess<T, PaginationMeta | null> | null> {
+  const forwardedFor = (await headers()).get('x-forwarded-for');
   const res = await fetch(`${API}/api/v1/storefront${path}`, {
-    headers: { [STOREFRONT_HOST_HEADER]: await requestHost() },
+    headers: {
+      [STOREFRONT_HOST_HEADER]: await requestHost(),
+      // The API limits requests per IP address. Without the shopper's own address, every shopper of
+      // every store would share the limit of this server.
+      ...(forwardedFor ? { 'x-forwarded-for': forwardedFor } : {}),
+    },
     // The API caches per tenant in Redis; keep Next's data cache out of the way of host-based routing.
     cache: 'no-store',
   });
@@ -70,12 +76,11 @@ export const getProduct = cache(
     (await call<PublicProduct>(`/products/${encodeURIComponent(slug)}`))?.data ?? null,
 );
 
-export async function getCategories() {
-  return (
+export const getCategories = cache(
+  async () =>
     (
       await call<{ id: string; name: string; slug: string; parentId: string | null }[]>(
         '/categories',
       )
-    )?.data ?? []
-  );
-}
+    )?.data ?? [],
+);

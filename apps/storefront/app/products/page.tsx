@@ -2,16 +2,19 @@ import type { Metadata } from 'next';
 import { Pager } from '@/components/pager';
 import { ProductGrid } from '@/components/product-card';
 import { getProducts } from '@/lib/api';
+import { assertPageExists, pageCanonical, parsePage } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'All products' };
+type Props = { searchParams: Promise<{ page?: string }> };
 
-export default async function ProductsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const { page } = await searchParams;
-  const { items, meta } = await getProducts({ page: Number(page) || 1, pageSize: 24 });
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const page = parsePage((await searchParams).page);
+  return { title: 'All products', alternates: { canonical: pageCanonical('/products', page) } };
+}
+
+export default async function ProductsPage({ searchParams }: Props) {
+  const page = parsePage((await searchParams).page);
+  const { items, meta } = await getProducts({ page, pageSize: 24 });
+  assertPageExists(meta, page);
   return (
     <>
       <h1 className="mb-6 text-2xl font-bold">All products</h1>

@@ -3,19 +3,27 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddToCart } from '@/features/cart/add-to-cart';
-import { getProduct, getStore, requestHost } from '@/lib/api';
+import { getProduct, getStore } from '@/lib/api';
+import { siteOrigin } from '@/lib/seo';
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const product = await getProduct((await params).slug);
-  if (!product) return { title: 'Product not found' };
+  const [product, store] = await Promise.all([getProduct((await params).slug), getStore()]);
+  if (!product || !store) return { title: 'Product not found' };
   const description = product.description?.slice(0, 160) ?? `Buy ${product.name}`;
   return {
     title: product.name,
     description,
     alternates: { canonical: `/products/${product.slug}` },
-    openGraph: { title: product.name, description, images: product.images.map((i) => i.url) },
+    openGraph: {
+      type: 'website',
+      siteName: store.name,
+      url: `/products/${product.slug}`,
+      title: product.name,
+      description,
+      images: product.images.map((i) => i.url),
+    },
   };
 }
 
@@ -23,7 +31,7 @@ export default async function ProductPage({ params }: Params) {
   const [product, store] = await Promise.all([getProduct((await params).slug), getStore()]);
   if (!product || !store) notFound();
   const first = product.variants[0];
-  const host = await requestHost();
+  const origin = await siteOrigin();
 
   // schema.org Product structured data for search engines. "<" is escaped so no text can close the script tag.
   const jsonLd = {
@@ -40,7 +48,7 @@ export default async function ProductPage({ params }: Params) {
       price: v.price,
       priceCurrency: v.currency,
       availability: v.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      url: `https://${host}/products/${product.slug}`,
+      url: `${origin}/products/${product.slug}`,
       seller: { '@type': 'Organization', name: store.name },
     })),
   };
