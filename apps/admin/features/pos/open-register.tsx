@@ -20,7 +20,8 @@ import { useState } from 'react';
 import { useIdempotentPost } from '@/hooks/use-idempotent-post';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
-import { AMOUNT_HINT, parseMoney, refreshPos } from './shared';
+import { AMOUNT_HINT, parseMoney } from '@/lib/money';
+import { refreshPos } from './shared';
 
 /** Starts a cashier session on a free terminal. */
 export function OpenRegister({ currency }: { currency: string }) {

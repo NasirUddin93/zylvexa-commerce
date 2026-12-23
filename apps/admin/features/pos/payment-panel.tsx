@@ -20,8 +20,8 @@ import {
 } from '@zylvexa/ui';
 import { useState } from 'react';
 import { humanize } from '@/lib/format';
+import { parseMoney } from '@/lib/money';
 import { type SaleBody } from './cart-store';
-import { parseMoney } from './shared';
 
 interface PaymentRow {
   method: PosPaymentMethod;

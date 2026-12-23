@@ -16,6 +16,7 @@ import {
 } from '@zylvexa/ui';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
+import { OnlineStoreSettings } from '@/features/settings/online-store';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
 
@@ -86,6 +87,7 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
+      {can(PERMISSIONS.TENANT_MANAGE) ? <OnlineStoreSettings /> : null}
     </>
   );
 }

@@ -33,6 +33,7 @@ export function DocumentList<T extends { id: string }>({
   empty,
   filters,
   filter = {},
+  refetchInterval,
 }: {
   /** First part of the query key, so a module can refresh all of its lists at once. */
   scope: string;
@@ -42,6 +43,8 @@ export function DocumentList<T extends { id: string }>({
   empty: string;
   filters?: (resetPage: () => void) => ReactNode;
   filter?: Record<string, string>;
+  /** Reloads every so many milliseconds, for documents that arrive from outside. */
+  refetchInterval?: number;
 }) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -49,6 +52,7 @@ export function DocumentList<T extends { id: string }>({
     queryKey: [scope, path, page, search, filter],
     queryFn: () => api.list<T>(path, { page, search, ...filter }),
     placeholderData: keepPreviousData,
+    refetchInterval,
   });
 
   return (
@@ -63,11 +67,10 @@ export function DocumentList<T extends { id: string }>({
         />
         {filters?.(() => setPage(1))}
       </div>
+      {query.error ? <ErrorState message={errorMessage(query.error)} /> : null}
       {query.isLoading ? (
         <LoadingState />
-      ) : query.error ? (
-        <ErrorState message={errorMessage(query.error)} />
-      ) : !query.data?.items.length ? (
+      ) : !query.data ? null : !query.data.items.length ? (
         <div className="p-4">
           <EmptyState title={empty} />
         </div>

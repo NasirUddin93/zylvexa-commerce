@@ -5,7 +5,7 @@ import { compareDecimal, priceLine, sumLines } from '@zylvexa/shared-utils';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { newIdempotencyKey } from '@/lib/api-client';
-import { AMOUNT_HINT, parseMoney } from './shared';
+import { AMOUNT_HINT, parseMoney } from '@/lib/money';
 
 /** API limits for one sale. */
 export const MAX_LINES = 200;

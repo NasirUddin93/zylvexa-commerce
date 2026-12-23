@@ -23,7 +23,8 @@ import { useState } from 'react';
 import { useIdempotentPost } from '@/hooks/use-idempotent-post';
 import { errorMessage } from '@/lib/api-client';
 import { humanize } from '@/lib/format';
-import { AMOUNT_HINT, parseMoney, refreshPos } from './shared';
+import { AMOUNT_HINT, parseMoney } from '@/lib/money';
+import { refreshPos } from './shared';
 
 /** "Matches", "10.00 BDT missing" or "10.00 BDT too much" for counted − expected cash. */
 export function cashDifferenceText(difference: string, currency: string): string {
