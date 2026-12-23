@@ -1,8 +1,7 @@
 # Online orders
 
 A business opts in to selling online, and customers of its storefront get an **account**, a
-**cart**, a **checkout** and **order tracking**. This is the API; the storefront pages and the admin
-screens are not built yet.
+**cart**, a **checkout** and **order tracking**. Staff handle the orders in the admin app.
 
 Customer routes (`/api/v1/storefront`) need the `x-storefront-host` header. "Customer" also needs
 `Authorization: Bearer <customer token>`.
@@ -106,11 +105,35 @@ PENDING → CONFIRMED → PROCESSING → READY_TO_SHIP → SHIPPED → DELIVERED
 only the status and its history. Order numbers are easy to guess, so a wrong phone number gives the
 same 404 as an unknown order, and the route has the strict rate limit of the sign-in routes.
 
-## For the storefront app
+## Admin screens
 
-- The storefront server calls the API; browsers never do. Keep the customer token in an `httpOnly`,
-  `Secure`, `SameSite=Lax` cookie on the store's own domain, without a `Domain` attribute, so that
-  one store's cookie is never sent to another.
+| Page                             | Shows                                                    | Needs                                |
+| -------------------------------- | -------------------------------------------------------- | ------------------------------------ |
+| `/orders`, `/orders/[id]`        | orders, and the buttons that move an order on            | `orders.read`, `orders.manage`       |
+| `/customers`, `/customers/[id]`  | customers with their orders, and disabling an account    | `customers.read`, `customers.manage` |
+| `/settings`, "Online store" card | taking orders, the supplying warehouse, the delivery fee | `tenant.manage`                      |
+
+- The order list reloads every 30 seconds, because orders arrive from outside.
+- `PENDING` is shown as "New" and `FAILED` as "Delivery failed".
+- Every step sends an `Idempotency-Key` and keeps it until the server answers, so repeating a step after
+  a lost connection does nothing twice.
+
+## In the storefront app
+
+- The storefront server calls the API; browsers never do. Every call goes through `request()` in
+  `lib/api.ts`, and forms use Server Actions.
+- The customer token is in an `httpOnly`, `SameSite=Lax` cookie without a `Domain` attribute, so one
+  store's cookie is never sent to another. On https it is `Secure` and named `__Host-customer`. Only
+  local addresses (`*.localhost`) work over http: **customers cannot sign in to any other store address
+  without TLS**.
+- Next.js refuses a Server Action when the browser's `Origin` differs from `X-Forwarded-Host`. The proxy
+  must send the host with its port (`$http_host` in Nginx).
+- Someone counts as signed in only if the API accepts the token. After a session ends, public pages
+  treat them as a visitor and account pages ask them to sign in.
+- The visitor's cart is in `localStorage`. Signing in or registering merges it, and it is emptied only
+  if the merge succeeded.
+- Checkout reuses its `Idempotency-Key` until the address, note or total changes, so a repeated click or
+  a retry after a lost answer places one order.
 - Rate limits count per IP address and route: 10 requests per minute for sign-in, registration, password
   change and tracking, and 120 for the others, including checkout. **Every** call the storefront server makes
   must forward the shopper's `X-Forwarded-For` header, and the API needs `TRUST_PROXY=true`. Otherwise all
@@ -121,6 +144,5 @@ same 404 as an unknown order, and the route has the strict rate limit of the sig
   `700` on the order.
 - `acceptsOrders` in `GET /tenant` is cached for a minute. Checkout always checks the current setting.
 
-Not built yet: storefront pages and admin screens, guest checkout, customer password reset and email
-verification, customer groups and ledger, coupons, delivery zones, invoices, online payments, couriers,
-returns and refunds.
+Not built yet: guest checkout, customer password reset and email verification, customer groups and
+ledger, coupons, delivery zones, invoices, online payments, couriers, returns and refunds.

@@ -78,8 +78,30 @@ async function main() {
       });
     }
 
-    if (await prisma.tenant.findUnique({ where: { slug: SLUG } })) {
-      console.log(`Tenant "${SLUG}" already exists; nothing to do.`);
+    const ownerId = user.id;
+    /** Lets the demo shop take online orders, unless its online store was set up before. */
+    const openStore = async (tenantId: string): Promise<boolean> => {
+      const stores = get(OnlineStoreService);
+      const ctx = await get(MembershipResolver).resolve(ownerId, tenantId);
+      const warehouse = await prisma.warehouse.findFirst({
+        where: { tenantId, code: 'MAIN-WH' },
+      });
+      if (!ctx || !warehouse || (await stores.find(tenantId))) return false;
+      await stores.update(ctx, {
+        acceptsOrders: true,
+        warehouseId: warehouse.id,
+        deliveryFee: '60.00',
+      });
+      return true;
+    };
+
+    const existing = await prisma.tenant.findUnique({ where: { slug: SLUG } });
+    if (existing) {
+      // The shop may have been seeded before online orders existed.
+      const opened = await openStore(existing.id);
+      console.log(
+        `Tenant "${SLUG}" already exists; ${opened ? 'opened its online store' : 'nothing to do'}.`,
+      );
       return;
     }
 
@@ -123,11 +145,7 @@ async function main() {
       note: 'Seed data',
       items,
     } as never);
-    await get(OnlineStoreService).update(ctx, {
-      acceptsOrders: true,
-      warehouseId: warehouse.id,
-      deliveryFee: '60.00',
-    });
+    await openStore(tenant.id);
 
     console.log(`Seeded tenant "${SLUG}" with ${PRODUCTS.length} products. Login: ${EMAIL}`);
   } finally {

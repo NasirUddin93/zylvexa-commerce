@@ -2,7 +2,10 @@
 
 import { Button, Select } from '@zylvexa/ui';
 import { formatMoney } from '@zylvexa/shared-utils';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { FormMessage } from '@/components/form-message';
+import type { FormResult } from '@/lib/form-result';
+import { addToCart } from './actions';
 import { useCart } from './cart-store';
 
 interface Variant {
@@ -13,20 +16,24 @@ interface Variant {
   inStock: boolean;
 }
 
+/** Fills the customer's cart on the server, or a visitor's cart in the browser. */
 export function AddToCart({
   productName,
   slug,
   variants,
+  signedIn,
 }: {
   productName: string;
   slug: string;
   variants: Variant[];
+  signedIn: boolean;
 }) {
   const add = useCart((s) => s.add);
   const [variantId, setVariantId] = useState(
     variants.find((v) => v.inStock)?.id ?? variants[0]?.id,
   );
-  const [added, setAdded] = useState(false);
+  const [result, setResult] = useState<FormResult>({});
+  const [pending, start] = useTransition();
   const variant = variants.find((v) => v.id === variantId);
   if (!variant) return null;
 
@@ -47,8 +54,18 @@ export function AddToCart({
       ) : null}
       <Button
         size="lg"
-        disabled={!variant.inStock}
+        disabled={!variant.inStock || pending}
         onClick={() => {
+          if (signedIn) {
+            start(async () =>
+              setResult(
+                await addToCart(variant.id).catch(() => ({
+                  error: 'The product could not be added. Try again.',
+                })),
+              ),
+            );
+            return;
+          }
           add({
             variantId: variant.id,
             productName,
@@ -57,11 +74,12 @@ export function AddToCart({
             price: variant.price,
             currency: variant.currency,
           });
-          setAdded(true);
+          setResult({ ok: true });
         }}
       >
-        {!variant.inStock ? 'Out of stock' : added ? 'Added to cart ✓' : 'Add to cart'}
+        {!variant.inStock ? 'Out of stock' : result.ok ? 'Added to cart ✓' : 'Add to cart'}
       </Button>
+      <FormMessage result={result} />
     </div>
   );
 }

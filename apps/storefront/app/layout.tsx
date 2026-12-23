@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CartCount } from '@/features/cart/cart-count';
 import { getStore } from '@/lib/api';
+import { getCart } from '@/lib/customer';
 import { siteOrigin } from '@/lib/seo';
 import './globals.css';
 
@@ -20,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const store = await getStore();
+  const cart = store ? await getCart() : null;
   return (
     <html lang="en">
       <body>
@@ -40,9 +42,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 </form>
                 <nav aria-label="Main" className="flex gap-4 text-sm">
                   <Link href="/products">Products</Link>
-                  <Link href="/account">Account</Link>
+                  <Link href={cart ? '/account' : '/login'}>{cart ? 'Account' : 'Sign in'}</Link>
                   <Link href="/cart">
-                    <CartCount />
+                    <CartCount
+                      count={cart ? cart.items.reduce((n, i) => n + i.quantity, 0) : null}
+                    />
                   </Link>
                 </nav>
               </div>

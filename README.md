@@ -4,14 +4,13 @@ Multi-tenant SaaS commerce and business management platform: one account can run
 businesses, each with branches, warehouses, staff roles, a product catalog, a stock ledger and its
 own online store.
 
-> Status: **Phases 0–4 of [`plan.md`](plan.md) are implemented** (foundation; authentication,
-> tenants, RBAC, branches, audit; catalog and inventory; purchasing; point of sale), and so is **the
-> API of Phase 5**: customer accounts, cart, checkout with cash on delivery, orders and order
-> tracking ([rules](docs/architecture/online-orders.md)).
+> Status: **Phases 0–5 of [`plan.md`](plan.md) are implemented**: foundation; authentication,
+> tenants, RBAC, branches, audit; catalog and inventory; purchasing; point of sale; online orders
+> with customer accounts, cart, checkout with cash on delivery and order tracking
+> ([rules](docs/architecture/online-orders.md)).
 >
-> Not built yet: the Phase 5 storefront pages (sign-in, checkout, account, tracking) and admin
-> screens (orders, customers, online store settings), guest checkout, customer password reset, and
-> Phases 6–8 (payment gateways, couriers, returns and refunds, sales reports, SaaS billing).
+> Not built yet: guest checkout, customer password reset, and Phases 6–8 (payment gateways, couriers,
+> returns and refunds, sales reports, SaaS billing).
 
 ## Stack
 

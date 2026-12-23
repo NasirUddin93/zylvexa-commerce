@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddToCart } from '@/features/cart/add-to-cart';
 import { getProduct, getStore } from '@/lib/api';
+import { getCart } from '@/lib/customer';
 import { siteOrigin } from '@/lib/seo';
 
 type Params = { params: Promise<{ slug: string }> };
@@ -28,7 +29,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Params) {
-  const [product, store] = await Promise.all([getProduct((await params).slug), getStore()]);
+  const [product, store, cart] = await Promise.all([
+    getProduct((await params).slug),
+    getStore(),
+    getCart(),
+  ]);
   if (!product || !store) notFound();
   const first = product.variants[0];
   const origin = await siteOrigin();
@@ -83,7 +88,16 @@ export default async function ProductPage({ params }: Params) {
         {first ? (
           <p className="text-2xl font-semibold">{formatMoney(first.price, first.currency)}</p>
         ) : null}
-        <AddToCart productName={product.name} slug={product.slug} variants={product.variants} />
+        {store.acceptsOrders ? (
+          <AddToCart
+            productName={product.name}
+            slug={product.slug}
+            variants={product.variants}
+            signedIn={cart !== null}
+          />
+        ) : (
+          <p className="text-sm text-slate-500">This store does not sell online yet.</p>
+        )}
         {product.description ? (
           <p className="whitespace-pre-line text-slate-700">{product.description}</p>
         ) : null}

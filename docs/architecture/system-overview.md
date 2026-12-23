@@ -42,6 +42,5 @@ actual send idempotent. Jobs that exhaust their retries are copied to `dead-lett
 ## Implemented phases
 
 Phases 0–2 of the plan (foundation; auth, tenants, RBAC, branches, audit; catalog and inventory ledger),
-Phase 3 purchasing, Phase 4 point of sale, and the API of Phase 5 (online orders).
-The storefront pages and admin screens of Phase 5, and Phases 6–8 (payment gateways, shipping/returns,
-reports, SaaS billing) are not implemented yet; their admin navigation entries are shown disabled.
+Phase 3 purchasing, Phase 4 point of sale, and Phase 5 online orders. Phases 6–8 (payment gateways,
+shipping/returns, reports, SaaS billing) are not implemented yet; their admin navigation entries are shown disabled.

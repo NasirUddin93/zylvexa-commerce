@@ -1,8 +1,15 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/components/coming-soon';
+import { redirect } from 'next/navigation';
+import { AuthForm } from '@/features/account/auth-form';
+import { getProfile } from '@/lib/customer';
+import { safePath } from '@/lib/safe-path';
 
 export const metadata: Metadata = { title: 'Create an account', robots: { index: false } };
 
-export default function Page() {
-  return <ComingSoon title="Create an account" phase={5} />;
+type Props = { searchParams: Promise<{ next?: string | string[] }> };
+
+export default async function RegisterPage({ searchParams }: Props) {
+  const next = safePath((await searchParams).next);
+  if (await getProfile()) redirect(next);
+  return <AuthForm mode="register" next={next} />;
 }

@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { MAX_QUANTITY } from './limits';
 
 export interface CartLine {
   variantId: string;
@@ -33,7 +34,7 @@ export const useCart = create<CartState>()(
             ? {
                 lines: s.lines.map((l) =>
                   l.variantId === line.variantId
-                    ? { ...l, quantity: Math.min(l.quantity + quantity, 99) }
+                    ? { ...l, quantity: Math.min(l.quantity + quantity, MAX_QUANTITY) }
                     : l,
                 ),
               }
@@ -42,7 +43,9 @@ export const useCart = create<CartState>()(
       setQuantity: (variantId, quantity) =>
         set((s) => ({
           lines: s.lines.map((l) =>
-            l.variantId === variantId ? { ...l, quantity: Math.max(1, Math.min(quantity, 99)) } : l,
+            l.variantId === variantId
+              ? { ...l, quantity: Math.max(1, Math.min(quantity, MAX_QUANTITY)) }
+              : l,
           ),
         })),
       remove: (variantId) =>
