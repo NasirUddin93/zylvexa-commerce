@@ -648,10 +648,11 @@ model Supplier {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchaseOrders PurchaseOrder[]
   receipts       GoodsReceipt[]
   returns        SupplierReturn[]
+  payments       SupplierPayment[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -837,6 +838,43 @@ model SupplierReturnItem {
   @@unique([supplierReturnId, goodsReceiptItemId])
   @@index([tenantId, variantId])
   @@map("supplier_return_items")
+}
+
+enum SupplierPaymentMethod {
+  CASH
+  BANK_TRANSFER
+  MOBILE_BANKING
+  CARD
+  CHEQUE
+  OTHER
+}
+
+/// Money paid to a supplier on account, not against one order. Never edited: a wrong payment is
+/// voided and recorded again.
+model SupplierPayment {
+  id          String                @id @default(uuid(7)) @db.Uuid
+  tenantId    String                @map("tenant_id") @db.Uuid
+  number      String                @db.VarChar(30)
+  supplierId  String                @map("supplier_id") @db.Uuid
+  amount      Decimal               @db.Decimal(19, 4)
+  currency    String                @db.Char(3)
+  method      SupplierPaymentMethod
+  /// Cheque number, bank or mobile banking transaction ID.
+  reference   String?               @db.VarChar(100)
+  paidOn      DateTime              @map("paid_on") @db.Date
+  note        String?               @db.VarChar(500)
+  createdById String                @map("created_by_id") @db.Uuid
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt    DateTime?             @map("voided_at") @db.Timestamptz(3)
+  voidedById  String?               @map("voided_by_id") @db.Uuid
+  voidReason  String?               @map("void_reason") @db.VarChar(500)
+
+  supplier Supplier @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, number])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, paidOn])
+  @@map("supplier_payments")
 }
 
 // ───────────────────────────── Audit & operations ─────────────────────────────

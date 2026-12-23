@@ -1,20 +1,20 @@
 # Module boundaries
 
-| Module                 | Owns                                                                | Exports (public API)                                            | Depends on                      |
-| ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------- |
-| auth                   | users' credentials, sessions, refresh tokens, user tokens           | PasswordService, UserTokensService                              | audit, outbox                   |
-| users                  | own profile                                                         | —                                                               | prisma                          |
-| tenants                | tenants, settings, domains, memberships, invitations                | MembershipResolver, InvitationsService, TenantsService          | roles, audit, outbox, cache     |
-| roles                  | permission catalog, roles                                           | RolesService                                                    | audit                           |
-| branches               | branches                                                            | BranchesService                                                 | audit                           |
-| warehouses             | warehouses, locations                                               | WarehousesService                                               | audit                           |
-| catalog                | categories, brands, products, variants, images                      | ProductsService                                                 | audit, cache                    |
-| inventory              | balances, movements, adjustments, transfers, reservations           | StockLedgerService, ReservationsService, InventoryAccessService | audit, outbox, warehouses       |
-| suppliers              | suppliers                                                           | SuppliersService                                                | audit                           |
-| purchases              | purchase orders, goods receipts, supplier returns, purchase reports | —                                                               | suppliers, inventory, audit     |
-| storefront             | public read model                                                   | —                                                               | catalog data (read-only), cache |
-| audit-logs             | audit trail                                                         | AuditService (global)                                           | —                               |
-| notifications (worker) | email, alert, maintenance processors                                | —                                                               | mail, queue                     |
+| Module                 | Owns                                                                             | Exports (public API)                                            | Depends on                      |
+| ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------- |
+| auth                   | users' credentials, sessions, refresh tokens, user tokens                        | PasswordService, UserTokensService                              | audit, outbox                   |
+| users                  | own profile                                                                      | —                                                               | prisma                          |
+| tenants                | tenants, settings, domains, memberships, invitations                             | MembershipResolver, InvitationsService, TenantsService          | roles, audit, outbox, cache     |
+| roles                  | permission catalog, roles                                                        | RolesService                                                    | audit                           |
+| branches               | branches                                                                         | BranchesService                                                 | audit                           |
+| warehouses             | warehouses, locations                                                            | WarehousesService                                               | audit                           |
+| catalog                | categories, brands, products, variants, images                                   | ProductsService                                                 | audit, cache                    |
+| inventory              | balances, movements, adjustments, transfers, reservations                        | StockLedgerService, ReservationsService, InventoryAccessService | audit, outbox, warehouses       |
+| suppliers              | suppliers                                                                        | SuppliersService                                                | audit                           |
+| purchases              | purchase orders, goods receipts, supplier returns and payments, purchase reports | —                                                               | suppliers, inventory, audit     |
+| storefront             | public read model                                                                | —                                                               | catalog data (read-only), cache |
+| audit-logs             | audit trail                                                                      | AuditService (global)                                           | —                               |
+| notifications (worker) | email, alert, maintenance processors                                             | —                                                               | mail, queue                     |
 
 Rules:
 

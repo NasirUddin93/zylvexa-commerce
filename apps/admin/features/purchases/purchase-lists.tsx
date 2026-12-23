@@ -35,7 +35,7 @@ interface Column<T> {
 }
 
 /** Searchable, paginated list of one kind of purchasing document. */
-function DocumentList<T extends { id: string }>({
+export function DocumentList<T extends { id: string }>({
   path,
   columns,
   searchLabel,

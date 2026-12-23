@@ -30,6 +30,12 @@ export const humanize = (value: string) =>
 
 export const formatDateTime = (iso: string) => new Date(iso).toLocaleString();
 
+/** YYYY-MM-DD in the browser's time zone. */
+export function localDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /** Receipts and returns change stock, so inventory screens must refresh too. */
 export function refreshPurchases(queryClient: QueryClient) {
   return Promise.all([

@@ -63,6 +63,16 @@ export const SUPPLIER_RETURN_REASONS = [
 ] as const;
 export type SupplierReturnReason = (typeof SUPPLIER_RETURN_REASONS)[number];
 
+export const SUPPLIER_PAYMENT_METHODS = [
+  'CASH',
+  'BANK_TRANSFER',
+  'MOBILE_BANKING',
+  'CARD',
+  'CHEQUE',
+  'OTHER',
+] as const;
+export type SupplierPaymentMethod = (typeof SUPPLIER_PAYMENT_METHODS)[number];
+
 /** Order lifecycle (Phase 5). Payment/fulfillment status are modeled separately. */
 export const ORDER_STATUSES = [
   'PENDING',

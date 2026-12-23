@@ -26,12 +26,7 @@ import {
 } from '@zylvexa/ui';
 import { useState } from 'react';
 import { api, errorMessage } from '@/lib/api-client';
-
-/** YYYY-MM-DD in the browser's time zone. */
-function localDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+import { localDate } from './shared';
 
 /** Local midnight at the start of the day, moved by `addDays`. */
 function startOfDay(date: string, addDays = 0): Date {

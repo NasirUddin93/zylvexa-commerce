@@ -13,3 +13,5 @@
 - The admin UI hides actions the user cannot perform (`useCan`), but the API is the only enforcement point.
 - **Purchase approval** is a separate permission (`purchases.approve`) from creating and receiving
   orders (`purchases.manage`). Someone who holds both, such as an Owner, may approve their own order.
+- **Supplier payments** need `purchases.pay`. It also covers supplier balances, which include every
+  branch, so branch-limited system roles do not have it.

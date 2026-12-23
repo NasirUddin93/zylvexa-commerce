@@ -100,7 +100,7 @@ export class SuppliersService {
     });
   }
 
-  private async find(
+  async find(
     ctx: TenantContext,
     id: string,
     client: Tx | PrismaService = this.prisma,

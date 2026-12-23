@@ -32,6 +32,7 @@ erDiagram
   ProductVariant ||--o{ StockReservation : reserves
   Tenant ||--o{ Supplier : "buys from"
   Supplier ||--o{ PurchaseOrder : receives
+  Supplier ||--o{ SupplierPayment : "paid by"
   Warehouse ||--o{ PurchaseOrder : "delivered to"
   PurchaseOrder ||--o{ PurchaseOrderItem : has
   PurchaseOrder ||--o{ GoodsReceipt : "received as"

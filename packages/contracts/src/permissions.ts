@@ -34,6 +34,7 @@ export const PERMISSIONS = {
   PURCHASES_READ: 'purchases.read',
   PURCHASES_MANAGE: 'purchases.manage',
   PURCHASES_APPROVE: 'purchases.approve',
+  PURCHASES_PAY: 'purchases.pay',
 
   REPORTS_VIEW: 'reports.view',
 
@@ -84,6 +85,7 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   'purchases.read': 'View suppliers and purchases',
   'purchases.manage': 'Manage suppliers, purchase orders, goods receipts and supplier returns',
   'purchases.approve': 'Approve or reject purchase orders',
+  'purchases.pay': 'View what is owed to suppliers, and record and void supplier payments',
   'reports.view': 'View reports',
 };
 
@@ -181,6 +183,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.INVENTORY_READ,
       P.ORDERS_READ,
       P.PURCHASES_READ,
+      P.PURCHASES_PAY,
       P.REPORTS_VIEW,
       P.AUDIT_READ,
     ],

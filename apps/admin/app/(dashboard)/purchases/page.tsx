@@ -7,12 +7,19 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { OrderList, ReceiptList, ReturnList } from '@/features/purchases/purchase-lists';
 import { PurchaseReport } from '@/features/purchases/purchase-report';
+import { SupplierPayments } from '@/features/purchases/supplier-payments';
 import { useCan } from '@/hooks/use-me';
 
 const TABS = [
   { key: 'orders', label: 'Orders', Content: OrderList },
   { key: 'receipts', label: 'Goods received', Content: ReceiptList },
   { key: 'returns', label: 'Returns', Content: ReturnList },
+  {
+    key: 'payments',
+    label: 'Payments',
+    Content: SupplierPayments,
+    permission: PERMISSIONS.PURCHASES_PAY,
+  },
   { key: 'report', label: 'Report', Content: PurchaseReport, permission: PERMISSIONS.REPORTS_VIEW },
 ];
 

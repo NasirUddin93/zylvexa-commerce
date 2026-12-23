@@ -343,6 +343,138 @@ describe('Purchasing (e2e)', () => {
     await get('/reports/purchases/summary', { from: '2026-12-01', to }).expect(400);
   });
 
+  describe('supplier payments', () => {
+    const today = () =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', dateStyle: 'short' }).format();
+    const newSupplier = async (name: string) =>
+      (await post('/suppliers', { name }).expect(201)).body.data.id as string;
+    const payment = (to: string, amount: string, extra: object = {}) => ({
+      supplierId: to,
+      amount,
+      method: 'CASH',
+      paidOn: today(),
+      ...extra,
+    });
+    const balance = async (id: string) =>
+      (await get('/supplier-balances', { supplierId: id }).expect(200)).body.data;
+
+    it('lowers what is owed, and voiding restores it', async () => {
+      const id = await newSupplier('Payable Supplier');
+      expect(await balance(id)).toEqual([]);
+      const variantId = await product('PAY-1');
+      const order = await post('/purchase-orders', {
+        supplierId: id,
+        warehouseId: tenant.warehouseId,
+        items: [{ variantId, quantity: 10, unitCost: '100', taxRate: '10' }],
+      }).expect(201);
+      await post(`/purchase-orders/${order.body.data.id}/submit`).expect(200);
+      await post(`/purchase-orders/${order.body.data.id}/approve`).expect(200);
+      // An approved order is not a debt until goods arrive.
+      expect(await balance(id)).toEqual([]);
+      const receipt = await post(`/purchase-orders/${order.body.data.id}/receipts`, {
+        items: [{ variantId, quantity: 8 }],
+      }).expect(201);
+      await post(`/goods-receipts/${receipt.body.data.id}/returns`, {
+        reason: 'QUALITY',
+        items: [{ variantId, quantity: 2 }],
+      }).expect(201);
+
+      const paid = await post(
+        '/supplier-payments',
+        payment(id, '600.5', { method: 'BANK_TRANSFER', reference: ' TT-9 ' }),
+      ).expect(201);
+      expect(paid.body.data).toMatchObject({
+        number: expect.stringMatching(/^SPY-\d{6}$/),
+        supplierName: 'Payable Supplier',
+        amount: '600.5',
+        currency: 'BDT',
+        reference: 'TT-9',
+        paidOn: today(),
+        voidedAt: null,
+      });
+      const row = {
+        supplierId: id,
+        supplierName: 'Payable Supplier',
+        currency: 'BDT',
+        received: '880',
+        returned: '220',
+      };
+      expect(await balance(id)).toEqual([{ ...row, paid: '600.5', balance: '59.5' }]);
+
+      // Paying more than is owed is an advance.
+      await post('/supplier-payments', payment(id, '100')).expect(201);
+      expect(await balance(id)).toEqual([{ ...row, paid: '700.5', balance: '-40.5' }]);
+
+      const path = `/supplier-payments/${paid.body.data.id}/void`;
+      await post(path, { reason: ' ' }).expect(400);
+      const voids = await Promise.all([1, 2, 3].map(() => post(path, { reason: 'Wrong amount' })));
+      expect(voids.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+      expect(await balance(id)).toEqual([{ ...row, paid: '100', balance: '560' }]);
+      const listed = await get('/supplier-payments', { supplierId: id, search: 'tt-9' });
+      expect(listed.body.data).toEqual([
+        expect.objectContaining({
+          voidedAt: expect.any(String),
+          voidReason: 'Wrong amount',
+        }),
+      ]);
+    });
+
+    it('records a retried request once and rejects invalid payments', async () => {
+      const id = await newSupplier('Retry Supplier');
+      const k = key();
+      const first = await post('/supplier-payments', payment(id, '10'), owner, k).expect(201);
+      const replay = await post('/supplier-payments', payment(id, '10'), owner, k).expect(201);
+      expect(replay.body.data.id).toBe(first.body.data.id);
+      expect((await balance(id))[0].paid).toBe('10');
+
+      for (const amount of ['0', '0.00', '-5', '1.001', '1e3', 5]) {
+        await post('/supplier-payments', { ...payment(id, '1'), amount }).expect(400);
+      }
+      const tomorrow = new Date(Date.parse(today()) + 86_400_000).toISOString().slice(0, 10);
+      for (const paidOn of [tomorrow, '2026-02-30', '2026-12-01T00:00:00Z']) {
+        await post('/supplier-payments', payment(id, '1', { paidOn })).expect(400);
+      }
+      await post('/supplier-payments', payment(id, '1', { method: 'BARTER' })).expect(400);
+      await patch(`/suppliers/${id}`, { isActive: false }).expect(200);
+      await post('/supplier-payments', payment(id, '1')).expect(201);
+    });
+
+    it('needs its own permission and stays inside the tenant', async () => {
+      const id = await newSupplier('Private Supplier');
+      const paid = await post('/supplier-payments', payment(id, '5')).expect(201);
+      for (const role of ['Manager', 'Inventory Manager']) {
+        const employee = await hire(role);
+        await get('/supplier-balances', {}, employee).expect(403);
+        await get('/supplier-payments', {}, employee).expect(403);
+        await post('/supplier-payments', payment(id, '1'), employee).expect(403);
+        await post(
+          `/supplier-payments/${paid.body.data.id}/void`,
+          { reason: 'x' },
+          employee,
+        ).expect(403);
+      }
+      const accountant = await hire('Accountant');
+      await post('/supplier-payments', payment(id, '1'), accountant).expect(201);
+
+      const outsider = await register(t, 'payoutsider');
+      const b = await createTenant(t, outsider, 'Other Payer');
+      const headers = () => ({ ...auth(outsider, b.tenantId), 'idempotency-key': key() });
+      const theirs = `/api/v1/supplier-payments`;
+      await t.http().get(`${theirs}/${paid.body.data.id}`).set(headers()).expect(404);
+      await t
+        .http()
+        .post(`${theirs}/${paid.body.data.id}/void`)
+        .set(headers())
+        .send({ reason: 'x' })
+        .expect(404);
+      await t.http().post(theirs).set(headers()).send(payment(id, '1')).expect(404);
+      for (const path of ['/supplier-payments', '/supplier-balances']) {
+        const res = await t.http().get(`/api/v1${path}`).set(headers()).expect(200);
+        expect(res.body.data).toEqual([]);
+      }
+    });
+  });
+
   it('enforces permissions and branch access', async () => {
     const variantId = await product('RBAC-1');
     const items = [{ variantId, quantity: 1, unitCost: '1' }];

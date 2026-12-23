@@ -5,6 +5,7 @@ import type {
   ProductStatus,
   PurchaseOrderStatus,
   ReservationStatus,
+  SupplierPaymentMethod,
   SupplierReturnReason,
   TransferStatus,
 } from './enums';
@@ -278,6 +279,37 @@ export interface SupplierReturnDto extends PurchaseTotalsDto {
   createdById: string;
   createdAt: string;
   items: PurchaseLineDto[];
+}
+
+export interface SupplierPaymentDto {
+  id: string;
+  number: string;
+  supplierId: string;
+  supplierName: string;
+  amount: string;
+  currency: string;
+  method: SupplierPaymentMethod;
+  reference: string | null;
+  /** Calendar date (YYYY-MM-DD). */
+  paidOn: string;
+  note: string | null;
+  createdById: string;
+  createdAt: string;
+  /** Set when the payment was cancelled; it then no longer counts towards the balance. */
+  voidedAt: string | null;
+  voidReason: string | null;
+}
+
+/** What the business owes one supplier, including tax. */
+export interface SupplierBalanceDto {
+  supplierId: string;
+  supplierName: string;
+  currency: string;
+  received: string;
+  returned: string;
+  paid: string;
+  /** received − returned − paid. Negative when the supplier owes the business (an advance). */
+  balance: string;
 }
 
 /** Received value less returned value, both including tax. */

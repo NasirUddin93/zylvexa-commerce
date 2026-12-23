@@ -16,6 +16,8 @@ DRAFT, PENDING_APPROVAL and APPROVED orders can be CANCELLED. Only drafts can be
 | `POST /purchase-orders/:id/approve`, `/reject`                               | `purchases.approve` |
 | `POST /purchase-orders/:id/receipts`                                         | `purchases.manage`  |
 | `POST /goods-receipts/:id/returns`                                           | `purchases.manage`  |
+| `GET /supplier-balances`, `/supplier-payments`                               | `purchases.pay`     |
+| `POST /supplier-payments`, `/supplier-payments/:id/void`                     | `purchases.pay`     |
 | `GET /reports/purchases/summary`, `/reports/purchases/by-product`            | `reports.view`      |
 
 Rules:
@@ -30,3 +32,17 @@ Rules:
 - Receiving does not change a variant's `costPrice`; the actual cost is kept on the receipt.
 - Reports count receipts and returns by the time they were recorded. `from` is inclusive, `to` is
   exclusive, and both need an explicit UTC offset.
+
+Supplier payments:
+
+- What is owed = goods received − goods returned − payments that are not voided, including tax, per
+  supplier and currency. Orders that have not been received are not a debt.
+- Payments are on account: they are not matched to a purchase order or receipt. Paying more than is
+  owed is allowed and shows as a negative balance (an advance).
+- Payments are never edited. A wrong one is voided with a reason and recorded again; the voided
+  payment stays in the list.
+- Balances cover every branch, so they need `purchases.pay`. Owner, Admin and Accountant have it by
+  default; Manager does not.
+- The currency is always the business currency, and `paidOn` cannot be later than today in the
+  business time zone.
+- Recording a payment does not move any money. It only records one that was already made.

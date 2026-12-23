@@ -19,7 +19,7 @@
 
 ## Idempotency
 
-Mutations that move stock (adjustments, transfers and their transitions, reservations, goods receipts, supplier returns) and purchase-order creation require an
+Mutations that move stock (adjustments, transfers and their transitions, reservations, goods receipts, supplier returns), purchase-order creation and supplier payments require an
 `Idempotency-Key` header (UUID recommended). The same key + same body replays the stored response
 with `Idempotent-Replayed: true`; the same key with a different body returns
 `422 IDEMPOTENCY_KEY_REUSED`; a concurrent duplicate returns `409 IDEMPOTENCY_IN_PROGRESS`.
