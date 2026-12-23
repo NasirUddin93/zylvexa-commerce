@@ -1,4 +1,4 @@
-# Entity relationships (Phases 0–2)
+# Entity relationships (Phases 0–3)
 
 ```mermaid
 erDiagram
@@ -30,6 +30,15 @@ erDiagram
   StockAdjustment ||--o{ StockAdjustmentItem : has
   StockTransfer ||--o{ StockTransferItem : has
   ProductVariant ||--o{ StockReservation : reserves
+  Tenant ||--o{ Supplier : "buys from"
+  Supplier ||--o{ PurchaseOrder : receives
+  Warehouse ||--o{ PurchaseOrder : "delivered to"
+  PurchaseOrder ||--o{ PurchaseOrderItem : has
+  PurchaseOrder ||--o{ GoodsReceipt : "received as"
+  GoodsReceipt ||--o{ GoodsReceiptItem : has
+  GoodsReceipt ||--o{ SupplierReturn : "sent back as"
+  SupplierReturn ||--o{ SupplierReturnItem : has
+  GoodsReceiptItem ||--o{ SupplierReturnItem : returns
   Tenant ||--o{ AuditLog : records
   Tenant ||--o{ OutboxEvent : emits
 ```

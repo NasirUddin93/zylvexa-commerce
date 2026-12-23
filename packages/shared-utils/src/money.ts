@@ -57,6 +57,13 @@ export function multiplyDecimal(a: string, quantity: number, scale = WORK_SCALE)
   return fromScaled(toScaled(a, scale) * BigInt(quantity), scale);
 }
 
+/** `rate` percent of `amount` (e.g. 15% tax), rounded half away from zero to `scale` digits. */
+export function percentOfDecimal(amount: string, rate: string, scale = WORK_SCALE): string {
+  // Scales add up (6 + 6), plus 2 digits for the division by 100, so the product is exact.
+  const product = toScaled(amount, WORK_SCALE) * toScaled(rate, WORK_SCALE);
+  return fromScaled(toScaled(fromScaled(product, WORK_SCALE * 2 + 2), scale), scale);
+}
+
 export function compareDecimal(a: string, b: string): -1 | 0 | 1 {
   const x = toScaled(a, WORK_SCALE);
   const y = toScaled(b, WORK_SCALE);

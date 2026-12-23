@@ -3,7 +3,9 @@ import type {
   InventoryMovementType,
   MembershipStatus,
   ProductStatus,
+  PurchaseOrderStatus,
   ReservationStatus,
+  SupplierReturnReason,
   TransferStatus,
 } from './enums';
 import type { PermissionKey } from './permissions';
@@ -189,6 +191,108 @@ export interface StockReservationDto {
   referenceType: string;
   referenceId: string;
   expiresAt: string;
+}
+
+export interface SupplierDto {
+  id: string;
+  name: string;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  taxNumber: string | null;
+  note: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** Money fields are decimal strings in `currency`. */
+export interface PurchaseTotalsDto {
+  currency: string;
+  subtotal: string;
+  taxTotal: string;
+  total: string;
+}
+
+export interface PurchaseLineDto {
+  variantId: string;
+  quantity: number;
+  unitCost: string;
+  taxRate: string;
+  subtotal: string;
+  taxTotal: string;
+}
+
+export interface PurchaseOrderDto extends PurchaseTotalsDto {
+  id: string;
+  number: string;
+  supplierId: string;
+  warehouseId: string;
+  status: PurchaseOrderStatus;
+  /** Calendar date (YYYY-MM-DD). */
+  expectedOn: string | null;
+  note: string | null;
+  createdById: string;
+  approvedById: string | null;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  items: (PurchaseLineDto & { receivedQuantity: number })[];
+}
+
+export interface GoodsReceiptDto extends PurchaseTotalsDto {
+  id: string;
+  number: string;
+  purchaseOrderId: string;
+  supplierId: string;
+  warehouseId: string;
+  supplierReference: string | null;
+  note: string | null;
+  receivedById: string;
+  createdAt: string;
+  items: (PurchaseLineDto & { returnedQuantity: number })[];
+}
+
+export interface SupplierReturnDto extends PurchaseTotalsDto {
+  id: string;
+  number: string;
+  goodsReceiptId: string;
+  supplierId: string;
+  warehouseId: string;
+  reason: SupplierReturnReason;
+  note: string | null;
+  createdById: string;
+  createdAt: string;
+  items: PurchaseLineDto[];
+}
+
+/** Received value less returned value, both including tax. */
+export interface PurchaseReportRowDto {
+  currency: string;
+  receiptCount: number;
+  returnCount: number;
+  received: string;
+  returned: string;
+  net: string;
+}
+
+export interface PurchaseSummaryReportDto {
+  totals: PurchaseReportRowDto[];
+  bySupplier: (PurchaseReportRowDto & { supplierId: string; supplierName: string })[];
+}
+
+/** Values exclude tax. */
+export interface PurchaseProductReportRowDto {
+  variantId: string;
+  sku: string;
+  name: string;
+  currency: string;
+  receivedQuantity: number;
+  returnedQuantity: number;
+  netQuantity: number;
+  netCost: string;
 }
 
 export interface AuditLogDto {

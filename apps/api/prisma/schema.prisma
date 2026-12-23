@@ -126,6 +126,7 @@ model Tenant {
   products    Product[]
   auditLogs   AuditLog[]
   counters    TenantCounter[]
+  suppliers   Supplier[]
 
   @@map("tenants")
 }
@@ -320,6 +321,10 @@ model Warehouse {
   locations WarehouseLocation[]
   balances  InventoryBalance[]
 
+  purchaseOrders  PurchaseOrder[]
+  goodsReceipts   GoodsReceipt[]
+  supplierReturns SupplierReturn[]
+
   @@unique([tenantId, code])
   @@unique([tenantId, id])
   @@index([tenantId, branchId])
@@ -429,10 +434,13 @@ model ProductVariant {
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  product      Product            @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  product      Product             @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
   balances     InventoryBalance[]
   movements    InventoryMovement[]
   reservations StockReservation[]
+
+  purchaseOrderItems PurchaseOrderItem[]
+  goodsReceiptItems  GoodsReceiptItem[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -487,6 +495,7 @@ enum InventoryMovementType {
   RECEIPT
   SALE
   RETURN
+  PURCHASE_RETURN
 }
 
 /// Immutable stock ledger. UPDATE/DELETE are rejected by a trigger.
@@ -621,6 +630,213 @@ model StockReservation {
   @@index([tenantId, referenceType, referenceId])
   @@index([status, expiresAt])
   @@map("stock_reservations")
+}
+
+// ───────────────────────────── Purchasing ─────────────────────────────
+
+model Supplier {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.VarChar(160)
+  contactName String?  @map("contact_name") @db.VarChar(120)
+  email       String?  @db.VarChar(254)
+  phone       String?  @db.VarChar(30)
+  address     String?  @db.VarChar(500)
+  taxNumber   String?  @map("tax_number") @db.VarChar(60)
+  note        String?  @db.VarChar(500)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+  receipts       GoodsReceipt[]
+  returns        SupplierReturn[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("suppliers")
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  /// Closed short: some units were received and the rest are no longer expected.
+  CLOSED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  number       String              @db.VarChar(30)
+  supplierId   String              @map("supplier_id") @db.Uuid
+  warehouseId  String              @map("warehouse_id") @db.Uuid
+  status       PurchaseOrderStatus @default(DRAFT)
+  currency     String              @db.Char(3)
+  subtotal     Decimal             @db.Decimal(19, 4)
+  taxTotal     Decimal             @map("tax_total") @db.Decimal(19, 4)
+  total        Decimal             @db.Decimal(19, 4)
+  expectedOn   DateTime?           @map("expected_on") @db.Date
+  note         String?             @db.VarChar(500)
+  createdById  String              @map("created_by_id") @db.Uuid
+  approvedById String?             @map("approved_by_id") @db.Uuid
+  submittedAt  DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  approvedAt   DateTime?           @map("approved_at") @db.Timestamptz(3)
+  completedAt  DateTime?           @map("completed_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?           @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  supplier  Supplier            @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  warehouse Warehouse           @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  items     PurchaseOrderItem[]
+  receipts  GoodsReceipt[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, warehouseId])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  tenantId         String  @map("tenant_id") @db.Uuid
+  purchaseOrderId  String  @map("purchase_order_id") @db.Uuid
+  variantId        String  @map("variant_id") @db.Uuid
+  quantity         Int
+  receivedQuantity Int     @default(0) @map("received_quantity")
+  unitCost         Decimal @map("unit_cost") @db.Decimal(19, 4)
+  /// Tax percentage charged by the supplier, e.g. 15.0000.
+  taxRate          Decimal @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  subtotal         Decimal @db.Decimal(19, 4)
+  taxTotal         Decimal @map("tax_total") @db.Decimal(19, 4)
+
+  purchaseOrder PurchaseOrder  @relation(fields: [tenantId, purchaseOrderId], references: [tenantId, id], onDelete: Cascade)
+  variant       ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([purchaseOrderId, variantId])
+  @@index([tenantId, variantId])
+  @@map("purchase_order_items")
+}
+
+/// One delivery against a purchase order. Never edited: mistakes are corrected with a
+/// supplier return or a stock adjustment.
+model GoodsReceipt {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  number            String   @db.VarChar(30)
+  purchaseOrderId   String   @map("purchase_order_id") @db.Uuid
+  supplierId        String   @map("supplier_id") @db.Uuid
+  warehouseId       String   @map("warehouse_id") @db.Uuid
+  /// The supplier's delivery note or invoice number.
+  supplierReference String?  @map("supplier_reference") @db.VarChar(100)
+  currency          String   @db.Char(3)
+  subtotal          Decimal  @db.Decimal(19, 4)
+  taxTotal          Decimal  @map("tax_total") @db.Decimal(19, 4)
+  total             Decimal  @db.Decimal(19, 4)
+  note              String?  @db.VarChar(500)
+  receivedById      String   @map("received_by_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder      @relation(fields: [tenantId, purchaseOrderId], references: [tenantId, id], onDelete: Restrict)
+  supplier      Supplier           @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  warehouse     Warehouse          @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  items         GoodsReceiptItem[]
+  returns       SupplierReturn[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, purchaseOrderId])
+  @@index([tenantId, createdAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  tenantId         String  @map("tenant_id") @db.Uuid
+  goodsReceiptId   String  @map("goods_receipt_id") @db.Uuid
+  variantId        String  @map("variant_id") @db.Uuid
+  quantity         Int
+  returnedQuantity Int     @default(0) @map("returned_quantity")
+  /// Cost and tax are copied from the order line so later changes never alter history.
+  unitCost         Decimal @map("unit_cost") @db.Decimal(19, 4)
+  taxRate          Decimal @map("tax_rate") @db.Decimal(7, 4)
+  subtotal         Decimal @db.Decimal(19, 4)
+  taxTotal         Decimal @map("tax_total") @db.Decimal(19, 4)
+
+  goodsReceipt GoodsReceipt   @relation(fields: [tenantId, goodsReceiptId], references: [tenantId, id], onDelete: Restrict)
+  variant      ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  returnItems SupplierReturnItem[]
+
+  @@unique([goodsReceiptId, variantId])
+  @@unique([tenantId, id])
+  @@index([tenantId, variantId])
+  @@map("goods_receipt_items")
+}
+
+enum SupplierReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  EXPIRED
+  QUALITY
+  OVERSTOCK
+  OTHER
+}
+
+/// Received goods sent back to the supplier. Stock leaves the receiving warehouse immediately.
+model SupplierReturn {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  tenantId       String               @map("tenant_id") @db.Uuid
+  number         String               @db.VarChar(30)
+  goodsReceiptId String               @map("goods_receipt_id") @db.Uuid
+  supplierId     String               @map("supplier_id") @db.Uuid
+  warehouseId    String               @map("warehouse_id") @db.Uuid
+  reason         SupplierReturnReason
+  currency       String               @db.Char(3)
+  subtotal       Decimal              @db.Decimal(19, 4)
+  taxTotal       Decimal              @map("tax_total") @db.Decimal(19, 4)
+  total          Decimal              @db.Decimal(19, 4)
+  note           String?              @db.VarChar(500)
+  createdById    String               @map("created_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  goodsReceipt GoodsReceipt         @relation(fields: [tenantId, goodsReceiptId], references: [tenantId, id], onDelete: Restrict)
+  supplier     Supplier             @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  warehouse    Warehouse            @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  items        SupplierReturnItem[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, goodsReceiptId])
+  @@index([tenantId, createdAt])
+  @@map("supplier_returns")
+}
+
+model SupplierReturnItem {
+  id                 String  @id @default(uuid(7)) @db.Uuid
+  tenantId           String  @map("tenant_id") @db.Uuid
+  supplierReturnId   String  @map("supplier_return_id") @db.Uuid
+  goodsReceiptItemId String  @map("goods_receipt_item_id") @db.Uuid
+  variantId          String  @map("variant_id") @db.Uuid
+  quantity           Int
+  unitCost           Decimal @map("unit_cost") @db.Decimal(19, 4)
+  taxRate            Decimal @map("tax_rate") @db.Decimal(7, 4)
+  subtotal           Decimal @db.Decimal(19, 4)
+  taxTotal           Decimal @map("tax_total") @db.Decimal(19, 4)
+
+  supplierReturn   SupplierReturn   @relation(fields: [tenantId, supplierReturnId], references: [tenantId, id], onDelete: Restrict)
+  goodsReceiptItem GoodsReceiptItem @relation(fields: [tenantId, goodsReceiptItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([supplierReturnId, goodsReceiptItemId])
+  @@index([tenantId, variantId])
+  @@map("supplier_return_items")
 }
 
 // ───────────────────────────── Audit & operations ─────────────────────────────

@@ -31,6 +31,12 @@ export const PERMISSIONS = {
   INVENTORY_TRANSFER: 'inventory.transfer',
   INVENTORY_RESERVE: 'inventory.reserve',
 
+  PURCHASES_READ: 'purchases.read',
+  PURCHASES_MANAGE: 'purchases.manage',
+  PURCHASES_APPROVE: 'purchases.approve',
+
+  REPORTS_VIEW: 'reports.view',
+
   AUDIT_READ: 'audit.read',
 
   // Reserved for later phases (seeded now so role definitions stay stable).
@@ -40,8 +46,6 @@ export const PERMISSIONS = {
   ORDERS_REFUND: 'orders.refund',
   CUSTOMERS_READ: 'customers.read',
   CUSTOMERS_MANAGE: 'customers.manage',
-  PURCHASES_MANAGE: 'purchases.manage',
-  REPORTS_VIEW: 'reports.view',
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -77,7 +81,9 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   'orders.refund': 'Issue refunds',
   'customers.read': 'View customers',
   'customers.manage': 'Manage customers',
-  'purchases.manage': 'Manage purchases and suppliers',
+  'purchases.read': 'View suppliers and purchases',
+  'purchases.manage': 'Manage suppliers, purchase orders, goods receipts and supplier returns',
+  'purchases.approve': 'Approve or reject purchase orders',
   'reports.view': 'View reports',
 };
 
@@ -128,7 +134,9 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.ORDERS_MANAGE,
       P.CUSTOMERS_READ,
       P.CUSTOMERS_MANAGE,
+      P.PURCHASES_READ,
       P.PURCHASES_MANAGE,
+      P.PURCHASES_APPROVE,
       P.REPORTS_VIEW,
     ],
   },
@@ -158,6 +166,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.INVENTORY_ADJUST,
       P.INVENTORY_TRANSFER,
       P.INVENTORY_RESERVE,
+      P.PURCHASES_READ,
       P.PURCHASES_MANAGE,
     ],
   },
@@ -171,6 +180,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.PRODUCTS_READ,
       P.INVENTORY_READ,
       P.ORDERS_READ,
+      P.PURCHASES_READ,
       P.REPORTS_VIEW,
       P.AUDIT_READ,
     ],

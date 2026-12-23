@@ -11,3 +11,5 @@
 - **Branch scope**: `allBranches` roles see all branches; otherwise only granted branches. Lists are
   filtered, and direct access to another branch's warehouse/stock returns 403/404.
 - The admin UI hides actions the user cannot perform (`useCan`), but the API is the only enforcement point.
+- **Purchase approval** is a separate permission (`purchases.approve`) from creating and receiving
+  orders (`purchases.manage`). Someone who holds both, such as an Owner, may approve their own order.

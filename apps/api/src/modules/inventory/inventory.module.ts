@@ -20,6 +20,6 @@ import { TransfersService } from './transfers.service';
     TransfersService,
     ReservationsService,
   ],
-  exports: [StockLedgerService, ReservationsService],
+  exports: [StockLedgerService, ReservationsService, InventoryAccessService],
 })
 export class InventoryModule {}

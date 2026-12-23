@@ -4,6 +4,7 @@ import { type StockTransferDto } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated } from '../../common/http/paginated';
+import { nextDocumentNumber } from '../../common/utils/document-number';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
 import {
@@ -63,7 +64,7 @@ export class TransfersService {
     );
 
     return this.prisma.transaction(async (tx) => {
-      const number = await this.nextNumber(tx, ctx.tenantId);
+      const number = await nextDocumentNumber(tx, ctx.tenantId, 'stock_transfer', 'TRF');
       const transfer = await tx.stockTransfer.create({
         data: {
           tenantId: ctx.tenantId,
@@ -308,13 +309,5 @@ export class TransfersService {
     ) {
       throw AppException.notFound('Transfer');
     }
-  }
-
-  private async nextNumber(tx: Tx, tenantId: string): Promise<string> {
-    const rows = await tx.$queryRaw<{ value: number }[]>`
-      INSERT INTO tenant_counters (tenant_id, key, value) VALUES (${tenantId}::uuid, 'stock_transfer', 1)
-      ON CONFLICT (tenant_id, key) DO UPDATE SET value = tenant_counters.value + 1
-      RETURNING value`;
-    return `TRF-${String(rows[0].value).padStart(6, '0')}`;
   }
 }

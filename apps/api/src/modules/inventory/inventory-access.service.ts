@@ -44,4 +44,11 @@ export class InventoryAccessService {
     });
     return rows.map((r) => r.id);
   }
+
+  /** `where.warehouseId` for lists: the requested warehouse (access-checked) or all visible ones. */
+  async warehouseFilter(ctx: TenantContext, warehouseId?: string) {
+    if (warehouseId) return (await this.warehouse(ctx, warehouseId)).id;
+    const accessible = await this.accessibleWarehouseIds(ctx);
+    return accessible && { in: accessible };
+  }
 }

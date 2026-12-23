@@ -14,6 +14,7 @@ export const INVENTORY_MOVEMENT_TYPES = [
   'RECEIPT',
   'SALE',
   'RETURN',
+  'PURCHASE_RETURN',
 ] as const;
 export type InventoryMovementType = (typeof INVENTORY_MOVEMENT_TYPES)[number];
 
@@ -40,6 +41,27 @@ export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
 
 export const RESERVATION_STATUSES = ['ACTIVE', 'RELEASED', 'CONSUMED', 'EXPIRED'] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
+export const PURCHASE_ORDER_STATUSES = [
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'PARTIALLY_RECEIVED',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+] as const;
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
+
+export const SUPPLIER_RETURN_REASONS = [
+  'DAMAGED',
+  'WRONG_ITEM',
+  'EXPIRED',
+  'QUALITY',
+  'OVERSTOCK',
+  'OTHER',
+] as const;
+export type SupplierReturnReason = (typeof SUPPLIER_RETURN_REASONS)[number];
 
 /** Order lifecycle (Phase 5). Payment/fulfillment status are modeled separately. */
 export const ORDER_STATUSES = [
