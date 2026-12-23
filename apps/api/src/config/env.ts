@@ -12,24 +12,27 @@ const csv = z.string().transform((v) =>
 /**
  * Environment contract. The process refuses to start when configuration is invalid,
  * so misconfiguration fails fast at deploy time instead of at request time.
+ *
+ * `bool` and `csv` transform text, so their fallbacks use `.prefault()`, which is parsed like real
+ * input. In Zod 4 `.default()` would skip the transform.
  */
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
-  CORS_ORIGINS: csv.default(''),
+  CORS_ORIGINS: csv.prefault(''),
   APP_PUBLIC_URL: z.string().url().default('http://localhost:3100'),
-  SWAGGER_ENABLED: bool.default('false'),
+  SWAGGER_ENABLED: bool.prefault('false'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  TRUST_PROXY: bool.default('false'),
+  TRUST_PROXY: bool.prefault('false'),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   AUTH_MAX_FAILED_LOGINS: z.coerce.number().int().min(3).max(20).default(5),
   AUTH_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
-  COOKIE_SECURE: bool.default('true'),
+  COOKIE_SECURE: bool.prefault('true'),
 
   THROTTLE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),

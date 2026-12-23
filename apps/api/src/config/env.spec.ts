@@ -18,6 +18,14 @@ describe('environment validation', () => {
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
   });
 
+  it('parses the fallbacks of list and boolean variables', () => {
+    const env = validateEnv(base);
+    expect(env.CORS_ORIGINS).toEqual([]);
+    expect(env.SWAGGER_ENABLED).toBe(false);
+    expect(env.TRUST_PROXY).toBe(false);
+    expect(env.COOKIE_SECURE).toBe(true);
+  });
+
   it('rejects weak secrets and missing urls', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'short' })).toThrow(/JWT_ACCESS_SECRET/);
     expect(() => validateEnv({ JWT_ACCESS_SECRET: 'x'.repeat(40) })).toThrow(/DATABASE_URL/);

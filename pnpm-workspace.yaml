@@ -12,3 +12,10 @@ onlyBuiltDependencies:
   - prisma
   - sharp
   - unrs-resolver
+
+# Security fixes for packages that Next 15 and Prisma 6 pin to vulnerable versions. Each selector
+# matches only vulnerable versions, so it stops applying once the parent ships a fixed one.
+overrides:
+  'postcss@<8.5.18': '^8.5.18'
+  'effect@<3.22.1': '^3.22.1'
+  'deepmerge-ts@<8.0.0': '^8.0.0'
