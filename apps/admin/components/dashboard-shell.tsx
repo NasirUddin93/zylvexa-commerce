@@ -13,14 +13,19 @@ import { useAuthStore } from '@/lib/auth-store';
 interface NavItem {
   label: string;
   href?: string;
-  permission?: PermissionKey;
+  /** Shown to people who have any of these. */
+  permission?: PermissionKey | PermissionKey[];
   /** Planned module, not yet built (shown disabled). */
   phase?: number;
 }
 
 const NAV: NavItem[] = [
   { label: 'Overview', href: '/dashboard' },
-  { label: 'POS', permission: PERMISSIONS.POS_SELL, phase: 4 },
+  {
+    label: 'POS',
+    href: '/pos',
+    permission: [PERMISSIONS.POS_SELL, PERMISSIONS.REPORTS_VIEW],
+  },
   { label: 'Products', href: '/products', permission: PERMISSIONS.PRODUCTS_READ },
   { label: 'Categories', href: '/categories', permission: PERMISSIONS.PRODUCTS_READ },
   { label: 'Inventory', href: '/inventory', permission: PERMISSIONS.INVENTORY_READ },
@@ -59,7 +64,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   if (isLoading || !me?.activeTenant) return <LoadingState label="Loading your business…" />;
   const perms = new Set(me.activeTenant.permissions);
-  const visible = NAV.filter((n) => !n.permission || perms.has(n.permission));
+  const visible = NAV.filter(
+    (n) => !n.permission || [n.permission].flat().some((p) => perms.has(p)),
+  );
 
   const logout = async () => {
     await api.post('/auth/logout', {}, { tenantScoped: false }).catch(() => undefined);
@@ -70,7 +77,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block">
+      <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block print:hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <p className="text-sm font-bold">Zylvexa Commerce</p>
           <p className="truncate text-xs text-slate-500">{me.activeTenant.name}</p>
@@ -103,7 +110,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 print:hidden">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-slate-500">Business</span>
             <Select
@@ -131,7 +138,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 p-6 print:p-0">{children}</main>
       </div>
     </div>
   );

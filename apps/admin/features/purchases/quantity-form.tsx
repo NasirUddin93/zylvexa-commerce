@@ -27,7 +27,8 @@ import {
 import { type ReactNode, useRef, useState } from 'react';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { api, errorMessage, newIdempotencyKey } from '@/lib/api-client';
-import { humanize, refreshPurchases } from './shared';
+import { humanize } from '@/lib/format';
+import { refreshPurchases } from './shared';
 
 interface QuantityLine {
   variantId: string;

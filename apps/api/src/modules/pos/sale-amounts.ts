@@ -3,23 +3,19 @@ import {
   addDecimal,
   compareDecimal,
   currencyScale,
-  multiplyDecimal,
-  percentOfDecimal,
+  type PriceableLine,
+  priceLine,
   roundMoney,
   subtractDecimal,
+  sumLines,
 } from '@zylvexa/shared-utils';
 import { AppException } from '../../common/errors/app.exception';
 
 /** Largest amount that fits NUMERIC(19,4). */
 const MAX_AMOUNT = '999999999999999';
 
-export interface SaleLine {
+export interface SaleLine extends PriceableLine {
   variantId: string;
-  quantity: number;
-  unitPrice: string;
-  taxRate: string;
-  /** Amount off the whole line, before tax. */
-  discount: string;
 }
 
 export interface PaymentInput {
@@ -38,37 +34,24 @@ export function assertMoney(value: string, currency: string): string {
 }
 
 /**
- * Prices a sale. Line amounts are rounded to the currency precision, tax is charged on the
- * discounted amount, and document totals are exact sums of the lines.
+ * Prices a sale with the shared formula and rejects amounts that cannot be sold or stored.
  */
 export function priceSale<T extends SaleLine>(items: T[], currency: string) {
-  const scale = currencyScale(currency);
   const lines = items.map(({ discount, ...line }) => {
-    const subtotal = roundMoney(multiplyDecimal(line.unitPrice, line.quantity), currency);
     const discountTotal = assertMoney(discount, currency);
-    if (compareDecimal(discountTotal, subtotal) > 0) {
+    const amounts = priceLine({ ...line, discount: discountTotal }, currency);
+    if (compareDecimal(discountTotal, amounts.subtotal) > 0) {
       throw AppException.badRequest('Discount is larger than the line amount', [
-        { variantId: line.variantId, subtotal, discount },
+        { variantId: line.variantId, subtotal: amounts.subtotal, discount },
       ]);
     }
-    const net = subtractDecimal(subtotal, discountTotal, scale);
-    return {
-      ...line,
-      subtotal,
-      discountTotal,
-      taxTotal: percentOfDecimal(net, line.taxRate, scale),
-    };
+    return { ...line, ...amounts };
   });
-  const sum = (key: 'subtotal' | 'discountTotal' | 'taxTotal') =>
-    lines.reduce((acc, line) => addDecimal(acc, line[key], scale), roundMoney('0', currency));
-  const subtotal = sum('subtotal');
-  const discountTotal = sum('discountTotal');
-  const taxTotal = sum('taxTotal');
-  const total = addDecimal(subtractDecimal(subtotal, discountTotal, scale), taxTotal, scale);
-  if (compareDecimal(addDecimal(subtotal, taxTotal, scale), MAX_AMOUNT) > 0) {
+  const totals = sumLines(lines, currency);
+  if (compareDecimal(addDecimal(totals.subtotal, totals.taxTotal), MAX_AMOUNT) > 0) {
     throw AppException.badRequest('The total amount is too large');
   }
-  return { lines, totals: { subtotal, discountTotal, taxTotal, total } };
+  return { lines, totals };
 }
 
 /**

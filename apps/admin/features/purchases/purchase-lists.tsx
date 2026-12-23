@@ -1,6 +1,5 @@
 'use client';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   type GoodsReceiptDto,
   PURCHASE_ORDER_STATUSES,
@@ -8,107 +7,12 @@ import {
   type SupplierReturnDto,
 } from '@zylvexa/contracts';
 import { formatMoney } from '@zylvexa/shared-utils';
-import {
-  Card,
-  EmptyState,
-  ErrorState,
-  Input,
-  LoadingState,
-  Select,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@zylvexa/ui';
+import { Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
-import { Pagination } from '@/components/pagination';
-import { api, errorMessage } from '@/lib/api-client';
-import { formatDateTime, humanize, OrderStatusBadge, statusLabel } from './shared';
-
-interface Column<T> {
-  header: string;
-  cell: (row: T) => ReactNode;
-  right?: boolean;
-}
-
-/** Searchable, paginated list of one kind of purchasing document. */
-export function DocumentList<T extends { id: string }>({
-  path,
-  columns,
-  searchLabel,
-  empty,
-  filters,
-  filter = {},
-}: {
-  path: string;
-  columns: Column<T>[];
-  searchLabel: string;
-  empty: string;
-  filters?: (resetPage: () => void) => ReactNode;
-  filter?: Record<string, string>;
-}) {
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const query = useQuery({
-    queryKey: ['purchases', path, page, search, filter],
-    queryFn: () => api.list<T>(path, { page, search, ...filter }),
-    placeholderData: keepPreviousData,
-  });
-
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
-        <Input
-          aria-label={searchLabel}
-          placeholder={searchLabel}
-          className="max-w-xs"
-          value={search}
-          onChange={(e) => (setSearch(e.target.value), setPage(1))}
-        />
-        {filters?.(() => setPage(1))}
-      </div>
-      {query.isLoading ? (
-        <LoadingState />
-      ) : query.error ? (
-        <ErrorState message={errorMessage(query.error)} />
-      ) : !query.data?.items.length ? (
-        <div className="p-4">
-          <EmptyState title={empty} />
-        </div>
-      ) : (
-        <Table>
-          <THead>
-            <TR>
-              {columns.map((c) => (
-                <TH key={c.header} className={c.right ? 'text-right' : undefined}>
-                  {c.header}
-                </TH>
-              ))}
-            </TR>
-          </THead>
-          <TBody>
-            {query.data.items.map((row) => (
-              <TR key={row.id}>
-                {columns.map((c) => (
-                  <TD
-                    key={c.header}
-                    className={c.right ? 'whitespace-nowrap text-right tabular-nums' : undefined}
-                  >
-                    {c.cell(row)}
-                  </TD>
-                ))}
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-      )}
-      <Pagination meta={query.data?.meta} onPage={setPage} />
-    </Card>
-  );
-}
+import { DocumentList } from '@/components/document-list';
+import { formatDateTime, humanize } from '@/lib/format';
+import { OrderStatusBadge, statusLabel } from './shared';
 
 function OrderLink({ id, children }: { id: string; children: ReactNode }) {
   return (
@@ -122,6 +26,7 @@ export function OrderList() {
   const [status, setStatus] = useState('');
   return (
     <DocumentList<PurchaseOrderDto>
+      scope="purchases"
       path="/purchase-orders"
       searchLabel="Search order number"
       empty="No purchase orders found"
@@ -156,6 +61,7 @@ export function OrderList() {
 export function ReceiptList() {
   return (
     <DocumentList<GoodsReceiptDto>
+      scope="purchases"
       path="/goods-receipts"
       searchLabel="Search receipt or delivery note"
       empty="No goods received yet"
@@ -178,6 +84,7 @@ export function ReceiptList() {
 export function ReturnList() {
   return (
     <DocumentList<SupplierReturnDto>
+      scope="purchases"
       path="/supplier-returns"
       searchLabel="Search return number"
       empty="No goods returned yet"

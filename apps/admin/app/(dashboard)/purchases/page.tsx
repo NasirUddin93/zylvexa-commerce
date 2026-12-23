@@ -1,16 +1,16 @@
 'use client';
 
 import { PERMISSIONS } from '@zylvexa/contracts';
-import { Button, buttonVariants } from '@zylvexa/ui';
+import { buttonVariants } from '@zylvexa/ui';
 import Link from 'next/link';
-import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
+import { type Tab, Tabs } from '@/components/tabs';
 import { OrderList, ReceiptList, ReturnList } from '@/features/purchases/purchase-lists';
 import { PurchaseReport } from '@/features/purchases/purchase-report';
 import { SupplierPayments } from '@/features/purchases/supplier-payments';
 import { useCan } from '@/hooks/use-me';
 
-const TABS = [
+const TABS: Tab[] = [
   { key: 'orders', label: 'Orders', Content: OrderList },
   { key: 'receipts', label: 'Goods received', Content: ReceiptList },
   { key: 'returns', label: 'Returns', Content: ReturnList },
@@ -25,9 +25,6 @@ const TABS = [
 
 export default function PurchasesPage() {
   const can = useCan();
-  const [active, setActive] = useState('orders');
-  const tabs = TABS.filter((t) => !t.permission || can(t.permission));
-  const { Content } = tabs.find((t) => t.key === active) ?? tabs[0];
 
   return (
     <>
@@ -42,21 +39,7 @@ export default function PurchasesPage() {
           ) : null
         }
       />
-      <div className="mb-3 flex flex-wrap gap-2" role="tablist">
-        {tabs.map((t) => (
-          <Button
-            key={t.key}
-            role="tab"
-            aria-selected={active === t.key}
-            size="sm"
-            variant={active === t.key ? 'default' : 'outline'}
-            onClick={() => setActive(t.key)}
-          >
-            {t.label}
-          </Button>
-        ))}
-      </div>
-      <Content />
+      <Tabs tabs={TABS} />
     </>
   );
 }

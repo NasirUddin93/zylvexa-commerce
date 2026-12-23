@@ -24,11 +24,12 @@ import {
   TR,
 } from '@zylvexa/ui';
 import { useState } from 'react';
+import { DocumentList } from '@/components/document-list';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { api, errorMessage } from '@/lib/api-client';
+import { humanize } from '@/lib/format';
 import { PaymentForm } from './payment-form';
-import { DocumentList } from './purchase-lists';
-import { humanize, refreshPurchases } from './shared';
+import { refreshPurchases } from './shared';
 
 type Panel =
   { kind: 'pay'; owed?: SupplierBalanceDto } | { kind: 'void'; payment: SupplierPaymentDto };
@@ -129,6 +130,7 @@ export function SupplierPayments() {
       </Card>
 
       <DocumentList<SupplierPaymentDto>
+        scope="purchases"
         path="/supplier-payments"
         searchLabel="Search payment, supplier or reference"
         empty="No supplier payments yet"

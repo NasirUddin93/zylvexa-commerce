@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { InvitationsService } from '../src/modules/tenants/invitations.service';
 import {
   adjust,
@@ -142,6 +143,13 @@ describe('POS (e2e)', () => {
     expect(await find({ code: 'scan-1' })).toHaveLength(1);
     expect(await find({ code: '890123' })).toHaveLength(0);
     expect(await find({ search: 'miniket' })).toHaveLength(1);
+    expect(await find({ variantIds: variantId })).toEqual([scanned]);
+    expect(await find({ variantIds: randomUUID() })).toHaveLength(0);
+    await get(
+      '/pos/products',
+      { warehouseId: tenant.warehouseId, variantIds: 'not-a-uuid' },
+      cashier,
+    ).expect(400);
     await get('/pos/products', { warehouseId: otherWarehouseId }, cashier).expect(403);
   });
 

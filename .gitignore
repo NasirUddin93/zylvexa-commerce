@@ -12,4 +12,3 @@ coverage/
 .turbo/
 next-env.d.ts
 infrastructure/backups/
-plan.md 

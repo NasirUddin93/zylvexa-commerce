@@ -14,8 +14,6 @@ import {
   CardTitle,
   EmptyState,
   ErrorState,
-  Field,
-  Input,
   LoadingState,
   Table,
   TBody,
@@ -24,60 +22,28 @@ import {
   THead,
   TR,
 } from '@zylvexa/ui';
-import { useState } from 'react';
+import { DateRangeFields, useDateRange } from '@/components/date-range';
 import { api, errorMessage } from '@/lib/api-client';
-import { localDate } from './shared';
-
-/** Local midnight at the start of the day, moved by `addDays`. */
-function startOfDay(date: string, addDays = 0): Date {
-  const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d + addDays);
-}
 
 export function PurchaseReport() {
-  const [range, setRange] = useState(() => {
-    const now = new Date();
-    return {
-      from: localDate(new Date(now.getFullYear(), now.getMonth(), 1)),
-      to: localDate(now),
-    };
-  });
-  const valid = !!range.from && !!range.to && range.from <= range.to;
+  const range = useDateRange();
   const report = useQuery({
-    queryKey: ['purchases', 'report', range],
+    queryKey: ['purchases', 'report', range.query],
     queryFn: async () => {
-      // The API's end is exclusive, so the last day is included by ending at the next midnight.
-      const q = {
-        from: startOfDay(range.from).toISOString(),
-        to: startOfDay(range.to, 1).toISOString(),
-      };
       const [summary, products] = await Promise.all([
-        api.get<PurchaseSummaryReportDto>('/reports/purchases/summary', q),
-        api.get<PurchaseProductReportRowDto[]>('/reports/purchases/by-product', q),
+        api.get<PurchaseSummaryReportDto>('/reports/purchases/summary', range.query),
+        api.get<PurchaseProductReportRowDto[]>('/reports/purchases/by-product', range.query),
       ]);
       return { summary, products };
     },
-    enabled: valid,
+    enabled: range.valid,
     placeholderData: keepPreviousData,
   });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-4">
-        {(['from', 'to'] as const).map((k) => (
-          <Field key={k} label={k === 'from' ? 'From' : 'To'} htmlFor={`report-${k}`}>
-            <Input
-              id={`report-${k}`}
-              type="date"
-              value={range[k]}
-              onChange={(e) => setRange((r) => ({ ...r, [k]: e.target.value }))}
-            />
-          </Field>
-        ))}
-      </div>
-      {!valid ? (
-        <ErrorState message="Choose a start date that is not after the end date." />
-      ) : report.isLoading ? (
+      <DateRangeFields range={range} />
+      {!range.valid ? null : report.isLoading ? (
         <LoadingState />
       ) : report.error || !report.data ? (
         <ErrorState message={errorMessage(report.error)} />

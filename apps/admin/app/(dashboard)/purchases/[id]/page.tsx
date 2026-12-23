@@ -26,25 +26,18 @@ import {
 } from '@zylvexa/ui';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
+import { Detail } from '@/components/detail';
 import { PageHeader } from '@/components/page-header';
 import { OrderActions } from '@/features/purchases/order-actions';
 import { PurchaseOrderForm } from '@/features/purchases/order-form';
 import { ReceiveGoodsForm, ReturnGoodsForm } from '@/features/purchases/quantity-form';
-import { formatDateTime, humanize, OrderStatusBadge } from '@/features/purchases/shared';
+import { OrderStatusBadge } from '@/features/purchases/shared';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
+import { formatDateTime, humanize } from '@/lib/format';
 
 type Mode = { kind: 'edit' } | { kind: 'receive' } | { kind: 'return'; receipt: GoodsReceiptDto };
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="text-sm text-slate-900">{children}</dd>
-    </div>
-  );
-}
 
 export default function PurchaseOrderPage() {
   const { id } = useParams<{ id: string }>();

@@ -23,6 +23,7 @@ export class PosProductsService {
     const contains = { contains: search, mode: 'insensitive' as const };
     const where: Prisma.ProductVariantWhereInput = {
       tenantId: ctx.tenantId,
+      id: q.variantIds && { in: q.variantIds },
       isActive: true,
       product: { status: 'ACTIVE' },
       AND: [

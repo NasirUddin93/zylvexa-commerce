@@ -21,7 +21,8 @@ import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { api, errorMessage, newIdempotencyKey } from '@/lib/api-client';
-import { fetchActiveSuppliers, humanize, localDate, refreshPurchases } from './shared';
+import { humanize, localDate } from '@/lib/format';
+import { fetchActiveSuppliers, refreshPurchases } from './shared';
 
 const schema = z.object({
   supplierId: z.string().min(1, 'Choose a supplier'),

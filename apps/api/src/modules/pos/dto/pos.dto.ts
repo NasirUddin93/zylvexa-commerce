@@ -129,6 +129,16 @@ export class ListPosProductsDto extends PaginationQueryDto {
   @MinLength(1)
   @MaxLength(64)
   code?: string;
+
+  /** Comma-separated variant IDs, to refresh the prices and stock of a cart. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  variantIds?: string[];
 }
 
 export class SaleItemDto {
