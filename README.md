@@ -4,10 +4,10 @@ Multi-tenant SaaS commerce and business management platform: one account can run
 businesses, each with branches, warehouses, staff roles, a product catalog, a stock ledger and its
 own online store.
 
-> Status: **Phases 0–3 of [`plan.md`](plan.md) are implemented** (foundation; authentication,
-> tenants, RBAC, branches, audit; catalog and inventory; purchasing), and the **Phase 4 (POS)** API;
-> its admin screens are not built yet. Orders/checkout, payment gateways, shipping/returns, sales
-> reports and SaaS billing (Phases 5–8) are not built yet.
+> Status: **Phases 0–4 of [`plan.md`](plan.md) are implemented** (foundation; authentication,
+> tenants, RBAC, branches, audit; catalog and inventory; purchasing; point of sale).
+> Orders/checkout, payment gateways, shipping/returns, sales reports and SaaS billing (Phases 5–8)
+> are not built yet.
 
 ## Stack
 
@@ -65,7 +65,7 @@ verification and invitations appear in Mailpit at http://localhost:8025.
 ```bash
 pnpm lint && pnpm typecheck
 pnpm test                # unit tests
-pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, storefront)
+pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront)
 ```
 
 ## Containers

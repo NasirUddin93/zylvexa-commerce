@@ -76,7 +76,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen print:block print:min-h-0">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block print:hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <p className="text-sm font-bold">Zylvexa Commerce</p>

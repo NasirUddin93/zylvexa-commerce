@@ -34,4 +34,18 @@ Rules:
 - The register closure is stored on `pos_sessions` instead of the separate
   `cash_register_closures` table in the plan, because a session is closed exactly once.
 
-Not built yet: returns and refunds, hold/resume, and the admin POS screens.
+Till (`apps/admin/features/pos`, menu item **POS**):
+
+- The till and the API price a sale with the same function (`priceLine` in `@zylvexa/shared-utils`),
+  so the total on screen is the total the server checks.
+- A barcode scanner is a keyboard that ends with Enter. The search box looks up the exact barcode or
+  SKU, and gets the focus back after every cart change. Enter never completes a payment, because a
+  scan into the amount field would do it by accident.
+- The cart is kept in the browser per session, so it survives a reload. After a refused sale (price,
+  stock or product changed) it is refreshed with `GET /pos/products?variantIds=…`.
+- If a sale gets no answer, the till keeps its `Idempotency-Key` and body, also through a reload, and
+  offers only to send the same sale again. It cannot be recorded twice.
+- Receipts print from the browser and are 72 mm wide, for 80 mm paper.
+- The till needs a connection. It cannot sell offline.
+
+Not built yet: returns and refunds, and hold/resume.
