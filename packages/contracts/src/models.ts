@@ -2,6 +2,9 @@ import type {
   AdjustmentReason,
   InventoryMovementType,
   MembershipStatus,
+  PosCashMovementType,
+  PosPaymentMethod,
+  PosSessionStatus,
   ProductStatus,
   PurchaseOrderStatus,
   ReservationStatus,
@@ -337,6 +340,158 @@ export interface PurchaseProductReportRowDto {
   returnedQuantity: number;
   netQuantity: number;
   netCost: string;
+}
+
+export interface PosTerminalDto {
+  id: string;
+  name: string;
+  code: string;
+  warehouseId: string;
+  warehouseName: string;
+  branchId: string;
+  isActive: boolean;
+  /** Who is using the terminal right now. */
+  openSession: { id: string; number: string; cashierName: string } | null;
+  createdAt: string;
+}
+
+export interface PosPaymentTotalDto {
+  method: PosPaymentMethod;
+  count: number;
+  amount: DecimalString;
+}
+
+export interface PosSalesTotalsDto {
+  saleCount: number;
+  subtotal: DecimalString;
+  discountTotal: DecimalString;
+  taxTotal: DecimalString;
+  total: DecimalString;
+}
+
+export interface PosSessionDto {
+  id: string;
+  number: string;
+  terminalId: string;
+  terminalName: string;
+  terminalCode: string;
+  warehouseId: string;
+  warehouseName: string;
+  cashierId: string;
+  cashierName: string;
+  status: PosSessionStatus;
+  currency: string;
+  openingCash: DecimalString;
+  /** The next three are null until the session is closed. */
+  expectedCash: DecimalString | null;
+  countedCash: DecimalString | null;
+  /** counted − expected: negative means cash is missing. */
+  cashDifference: DecimalString | null;
+  closingNote: string | null;
+  closedById: string | null;
+  openedAt: string;
+  closedAt: string | null;
+}
+
+export interface PosCashMovementDto {
+  id: string;
+  type: PosCashMovementType;
+  amount: DecimalString;
+  reason: string;
+  createdById: string;
+  createdAt: string;
+}
+
+/** Register summary: live while the session is open, final once it is closed. */
+export interface PosSessionSummaryDto {
+  session: PosSessionDto;
+  sales: PosSalesTotalsDto;
+  payments: PosPaymentTotalDto[];
+  cash: {
+    opening: DecimalString;
+    sales: DecimalString;
+    cashIn: DecimalString;
+    cashOut: DecimalString;
+    expected: DecimalString;
+  };
+  cashMovements: PosCashMovementDto[];
+}
+
+/** A sellable variant as shown on the till. */
+export interface PosProductDto {
+  variantId: string;
+  sku: string;
+  barcode: string | null;
+  productName: string;
+  variantName: string;
+  /** Unit price before tax. */
+  price: DecimalString;
+  currency: string;
+  taxRate: DecimalString;
+  /** Units that can be sold now; null when stock is not tracked. */
+  available: number | null;
+}
+
+export interface PosSaleItemDto {
+  variantId: string;
+  sku: string;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  unitPrice: DecimalString;
+  taxRate: DecimalString;
+  /** quantity × unitPrice, before discount and tax. */
+  subtotal: DecimalString;
+  discountTotal: DecimalString;
+  taxTotal: DecimalString;
+}
+
+export interface PosPaymentDto {
+  method: PosPaymentMethod;
+  amount: DecimalString;
+  /** Cash handed over; equals `amount` for other methods. */
+  tendered: DecimalString;
+  reference: string | null;
+}
+
+/** total = subtotal − discountTotal + taxTotal */
+export interface PosSaleDto {
+  id: string;
+  number: string;
+  sessionId: string;
+  sessionNumber: string;
+  terminalId: string;
+  terminalName: string;
+  warehouseId: string;
+  cashierId: string;
+  cashierName: string;
+  currency: string;
+  subtotal: DecimalString;
+  discountTotal: DecimalString;
+  taxTotal: DecimalString;
+  total: DecimalString;
+  changeDue: DecimalString;
+  note: string | null;
+  createdAt: string;
+  items: PosSaleItemDto[];
+  payments: PosPaymentDto[];
+}
+
+/** Everything needed to print a receipt. */
+export interface PosReceiptDto {
+  business: { name: string; timezone: string };
+  branch: { name: string; address: string | null; phone: string | null };
+  sale: PosSaleDto;
+}
+
+/** Amounts in different currencies are never added together. */
+export interface PosSalesReportDto {
+  totals: (PosSalesTotalsDto & {
+    currency: string;
+    payments: PosPaymentTotalDto[];
+  })[];
+  /** Sessions closed in the period and their combined counted − expected cash. */
+  closures: { currency: string; sessionCount: number; cashDifference: DecimalString }[];
 }
 
 export interface AuditLogDto {

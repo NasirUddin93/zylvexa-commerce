@@ -24,6 +24,7 @@ import { BranchesModule } from './modules/branches/branches.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { PosModule } from './modules/pos/pos.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
@@ -68,6 +69,7 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
     InventoryModule,
     SuppliersModule,
     PurchasesModule,
+    PosModule,
     StorefrontModule,
   ],
   providers: [

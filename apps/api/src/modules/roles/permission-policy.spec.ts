@@ -38,6 +38,8 @@ describe('system roles', () => {
   it('does not let cashiers refund, adjust stock or manage staff', () => {
     const cashier = role('Cashier').permissions;
     expect(cashier).toContain(PERMISSIONS.POS_SELL);
+    expect(cashier).not.toContain(PERMISSIONS.POS_DISCOUNT);
+    expect(cashier).not.toContain(PERMISSIONS.POS_MANAGE);
     expect(cashier).not.toContain(PERMISSIONS.ORDERS_REFUND);
     expect(cashier).not.toContain(PERMISSIONS.INVENTORY_ADJUST);
     expect(cashier).not.toContain(PERMISSIONS.MEMBERS_MANAGE);

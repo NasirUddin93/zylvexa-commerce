@@ -1,4 +1,4 @@
-# Entity relationships (Phases 0–3)
+# Entity relationships (Phases 0–4)
 
 ```mermaid
 erDiagram
@@ -40,6 +40,13 @@ erDiagram
   GoodsReceipt ||--o{ SupplierReturn : "sent back as"
   SupplierReturn ||--o{ SupplierReturnItem : has
   GoodsReceiptItem ||--o{ SupplierReturnItem : returns
+  Warehouse ||--o{ PosTerminal : supplies
+  PosTerminal ||--o{ PosSession : "opened as"
+  PosSession ||--o{ PosSale : records
+  PosSession ||--o{ PosCashMovement : records
+  PosSale ||--o{ PosSaleItem : has
+  PosSale ||--o{ PosPayment : "paid by"
+  ProductVariant ||--o{ PosSaleItem : "sold as"
   Tenant ||--o{ AuditLog : records
   Tenant ||--o{ OutboxEvent : emits
 ```

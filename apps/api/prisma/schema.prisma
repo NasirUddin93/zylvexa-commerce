@@ -1,4 +1,4 @@
-// Zylvexa Commerce — PostgreSQL schema (Phases 0–2)
+// Zylvexa Commerce — PostgreSQL schema (Phases 0–4)
 //
 // Conventions (see docs/database/schema-conventions.md):
 //   * UUIDv7 primary keys, snake_case tables/columns, timestamptz in UTC.
@@ -324,6 +324,9 @@ model Warehouse {
   purchaseOrders  PurchaseOrder[]
   goodsReceipts   GoodsReceipt[]
   supplierReturns SupplierReturn[]
+  posTerminals    PosTerminal[]
+  posSessions     PosSession[]
+  posSales        PosSale[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -441,6 +444,7 @@ model ProductVariant {
 
   purchaseOrderItems PurchaseOrderItem[]
   goodsReceiptItems  GoodsReceiptItem[]
+  posSaleItems       PosSaleItem[]
 
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
@@ -875,6 +879,172 @@ model SupplierPayment {
   @@index([tenantId, supplierId])
   @@index([tenantId, paidOn])
   @@map("supplier_payments")
+}
+
+// ───────────────────────────── Point of sale ─────────────────────────────
+
+/// A till. Its code prefixes receipt numbers and its warehouse supplies the stock, so neither
+/// can change after creation.
+model PosTerminal {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  code        String   @db.VarChar(20)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  warehouse Warehouse    @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  sessions  PosSession[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@index([tenantId, warehouseId])
+  @@map("pos_terminals")
+}
+
+enum PosSessionStatus {
+  OPEN
+  CLOSED
+}
+
+/// One cashier's shift on one terminal, including the register closure. Partial unique indexes
+/// allow a single OPEN session per terminal and per cashier.
+model PosSession {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  number         String           @db.VarChar(30)
+  terminalId     String           @map("terminal_id") @db.Uuid
+  warehouseId    String           @map("warehouse_id") @db.Uuid
+  cashierId      String           @map("cashier_id") @db.Uuid
+  /// Copied when the session opens, so receipts never change afterwards.
+  cashierName    String           @map("cashier_name") @db.VarChar(120)
+  status         PosSessionStatus @default(OPEN)
+  currency       String           @db.Char(3)
+  openingCash    Decimal          @map("opening_cash") @db.Decimal(19, 4)
+  /// Set on closing: what the drawer should hold, what was counted, and counted − expected.
+  expectedCash   Decimal?         @map("expected_cash") @db.Decimal(19, 4)
+  countedCash    Decimal?         @map("counted_cash") @db.Decimal(19, 4)
+  cashDifference Decimal?         @map("cash_difference") @db.Decimal(19, 4)
+  closingNote    String?          @map("closing_note") @db.VarChar(500)
+  closedById     String?          @map("closed_by_id") @db.Uuid
+  openedAt       DateTime         @default(now()) @map("opened_at") @db.Timestamptz(3)
+  closedAt       DateTime?        @map("closed_at") @db.Timestamptz(3)
+
+  terminal      PosTerminal       @relation(fields: [tenantId, terminalId], references: [tenantId, id], onDelete: Restrict)
+  warehouse     Warehouse         @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  sales         PosSale[]
+  cashMovements PosCashMovement[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, terminalId])
+  @@index([tenantId, cashierId])
+  @@index([tenantId, closedAt])
+  @@map("pos_sessions")
+}
+
+/// total = subtotal − discount_total + tax_total. Prices exclude tax.
+model PosSale {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  /// Terminal code + per-terminal sequence, e.g. "T1-000001".
+  number        String   @db.VarChar(30)
+  sessionId     String   @map("session_id") @db.Uuid
+  warehouseId   String   @map("warehouse_id") @db.Uuid
+  currency      String   @db.Char(3)
+  subtotal      Decimal  @db.Decimal(19, 4)
+  discountTotal Decimal  @map("discount_total") @db.Decimal(19, 4)
+  taxTotal      Decimal  @map("tax_total") @db.Decimal(19, 4)
+  total         Decimal  @db.Decimal(19, 4)
+  changeDue     Decimal  @map("change_due") @db.Decimal(19, 4)
+  note          String?  @db.VarChar(500)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session   PosSession    @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict)
+  warehouse Warehouse     @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  items     PosSaleItem[]
+  payments  PosPayment[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, sessionId])
+  @@index([tenantId, createdAt])
+  @@map("pos_sales")
+}
+
+/// Names, price, cost and tax are copied from the catalog so later edits never alter history.
+model PosSaleItem {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  tenantId      String  @map("tenant_id") @db.Uuid
+  saleId        String  @map("sale_id") @db.Uuid
+  variantId     String  @map("variant_id") @db.Uuid
+  sku           String  @db.VarChar(64)
+  productName   String  @map("product_name") @db.VarChar(200)
+  variantName   String  @map("variant_name") @db.VarChar(200)
+  quantity      Int
+  unitPrice     Decimal @map("unit_price") @db.Decimal(19, 4)
+  unitCost      Decimal @map("unit_cost") @db.Decimal(19, 4)
+  taxRate       Decimal @map("tax_rate") @db.Decimal(7, 4)
+  /// quantity × unit_price, before discount and tax.
+  subtotal      Decimal @db.Decimal(19, 4)
+  discountTotal Decimal @map("discount_total") @db.Decimal(19, 4)
+  taxTotal      Decimal @map("tax_total") @db.Decimal(19, 4)
+
+  sale    PosSale        @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([saleId, variantId])
+  @@index([tenantId, variantId])
+  @@map("pos_sale_items")
+}
+
+enum PosPaymentMethod {
+  CASH
+  CARD
+  MOBILE
+}
+
+/// Append-only. `amount` is what the payment contributed to the sale; for cash, `tendered` is
+/// what the customer handed over.
+model PosPayment {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  saleId    String           @map("sale_id") @db.Uuid
+  method    PosPaymentMethod
+  amount    Decimal          @db.Decimal(19, 4)
+  tendered  Decimal          @db.Decimal(19, 4)
+  /// Card slip or mobile wallet transaction number.
+  reference String?          @db.VarChar(100)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sale PosSale @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, saleId])
+  @@map("pos_payments")
+}
+
+enum PosCashMovementType {
+  CASH_IN
+  CASH_OUT
+}
+
+/// Append-only. Cash added to or taken from the drawer outside a sale.
+model PosCashMovement {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  sessionId   String              @map("session_id") @db.Uuid
+  type        PosCashMovementType
+  amount      Decimal             @db.Decimal(19, 4)
+  reason      String              @db.VarChar(200)
+  createdById String              @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session PosSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, sessionId])
+  @@map("pos_cash_movements")
 }
 
 // ───────────────────────────── Audit & operations ─────────────────────────────

@@ -36,12 +36,15 @@ export const PERMISSIONS = {
   PURCHASES_APPROVE: 'purchases.approve',
   PURCHASES_PAY: 'purchases.pay',
 
+  POS_SELL: 'pos.sell',
+  POS_DISCOUNT: 'pos.discount',
+  POS_MANAGE: 'pos.manage',
+
   REPORTS_VIEW: 'reports.view',
 
   AUDIT_READ: 'audit.read',
 
   // Reserved for later phases (seeded now so role definitions stay stable).
-  POS_SELL: 'pos.sell',
   ORDERS_READ: 'orders.read',
   ORDERS_MANAGE: 'orders.manage',
   ORDERS_REFUND: 'orders.refund',
@@ -77,6 +80,8 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.reserve': 'Reserve and release stock',
   'audit.read': 'View audit logs',
   'pos.sell': 'Sell through POS',
+  'pos.discount': 'Give discounts on POS sales',
+  'pos.manage': 'Manage POS terminals, and view and close every cashier session',
   'orders.read': 'View orders',
   'orders.manage': 'Manage orders',
   'orders.refund': 'Issue refunds',
@@ -132,6 +137,8 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.INVENTORY_TRANSFER,
       P.INVENTORY_RESERVE,
       P.POS_SELL,
+      P.POS_DISCOUNT,
+      P.POS_MANAGE,
       P.ORDERS_READ,
       P.ORDERS_MANAGE,
       P.CUSTOMERS_READ,

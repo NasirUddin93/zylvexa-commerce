@@ -15,3 +15,5 @@
   orders (`purchases.manage`). Someone who holds both, such as an Owner, may approve their own order.
 - **Supplier payments** need `purchases.pay`. It also covers supplier balances, which include every
   branch, so branch-limited system roles do not have it.
+- **POS**: cashiers hold `pos.sell` and see only their own sessions and sales. Discounts need
+  `pos.discount`; terminals and other cashiers' sessions need `pos.manage` (Owner, Admin, Manager).

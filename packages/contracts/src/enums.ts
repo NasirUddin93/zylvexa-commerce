@@ -73,6 +73,15 @@ export const SUPPLIER_PAYMENT_METHODS = [
 ] as const;
 export type SupplierPaymentMethod = (typeof SUPPLIER_PAYMENT_METHODS)[number];
 
+export const POS_SESSION_STATUSES = ['OPEN', 'CLOSED'] as const;
+export type PosSessionStatus = (typeof POS_SESSION_STATUSES)[number];
+
+export const POS_PAYMENT_METHODS = ['CASH', 'CARD', 'MOBILE'] as const;
+export type PosPaymentMethod = (typeof POS_PAYMENT_METHODS)[number];
+
+export const POS_CASH_MOVEMENT_TYPES = ['CASH_IN', 'CASH_OUT'] as const;
+export type PosCashMovementType = (typeof POS_CASH_MOVEMENT_TYPES)[number];
+
 /** Order lifecycle (Phase 5). Payment/fulfillment status are modeled separately. */
 export const ORDER_STATUSES = [
   'PENDING',
