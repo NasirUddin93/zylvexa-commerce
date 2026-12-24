@@ -44,6 +44,17 @@ export async function register(
   return enter('/auth/register', input, items);
 }
 
+export async function requestPasswordReset(email: string): Promise<FormResult> {
+  return toFormResult(await request('/auth/forgot-password', { method: 'POST', body: { email } }));
+}
+
+export async function resetPassword(input: {
+  token: string;
+  password: string;
+}): Promise<FormResult> {
+  return toFormResult(await request('/auth/reset-password', { method: 'POST', body: input }));
+}
+
 export async function signOut(): Promise<void> {
   // The cookie goes even if the API cannot be reached.
   await asCustomer('/auth/logout', { method: 'POST' }).catch(() => null);

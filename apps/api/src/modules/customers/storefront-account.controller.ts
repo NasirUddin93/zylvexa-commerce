@@ -28,8 +28,10 @@ import { CustomerAddressesService } from './customer-addresses.service';
 import {
   AddressInputDto,
   ChangeCustomerPasswordDto,
+  ForgotCustomerPasswordDto,
   LoginCustomerDto,
   RegisterCustomerDto,
+  ResetCustomerPasswordDto,
   UpdateCustomerProfileDto,
 } from './dto/customer.dto';
 
@@ -67,6 +69,35 @@ export class StorefrontAuthController {
   ) {
     const { id } = await this.storefront.resolveTenant(host);
     return this.accounts.login(id, dto);
+  }
+
+  @Post('forgot-password')
+  @Public()
+  @StorefrontHostHeader()
+  @AuthThrottle()
+  @HttpCode(HttpStatus.OK)
+  @ResponseMessage('If this email has an account, a link is on its way')
+  async forgotPassword(
+    @Headers(STOREFRONT_HOST_HEADER) host: string,
+    @Body() dto: ForgotCustomerPasswordDto,
+  ) {
+    // Only an address of a store gets past this line, so the emailed link cannot lead elsewhere.
+    const { id } = await this.storefront.resolveTenant(host);
+    return this.accounts.forgotPassword(id, host.trim().toLowerCase(), dto.email);
+  }
+
+  @Post('reset-password')
+  @Public()
+  @StorefrontHostHeader()
+  @AuthThrottle()
+  @HttpCode(HttpStatus.OK)
+  @ResponseMessage('Password changed. Sign in with the new password.')
+  async resetPassword(
+    @Headers(STOREFRONT_HOST_HEADER) host: string | undefined,
+    @Body() dto: ResetCustomerPasswordDto,
+  ) {
+    const { id } = await this.storefront.resolveTenant(host);
+    return this.accounts.resetPassword(id, dto);
   }
 
   @Post('logout')

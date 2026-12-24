@@ -11,6 +11,7 @@ import { type OutboxJobData } from '../../infrastructure/outbox/outbox.events';
 import { DeadLetterService } from '../../infrastructure/queue/dead-letter.service';
 import { QUEUES } from '../../infrastructure/queue/queue.constants';
 import { UserTokensService } from '../auth/user-tokens.service';
+import { CustomerPasswordResetsService } from '../customers/customer-password-resets.service';
 import { InvitationsService } from '../tenants/invitations.service';
 import { NotificationLogService } from './notification-log.service';
 import { templates } from './templates';
@@ -29,6 +30,7 @@ export class EmailProcessor extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly tokens: UserTokensService,
+    private readonly customerResets: CustomerPasswordResetsService,
     private readonly invitations: InvitationsService,
     private readonly logs: NotificationLogService,
     private readonly config: AppConfigService,
@@ -70,6 +72,27 @@ export class EmailProcessor extends WorkerHost {
           to: user.email,
           template: 'reset-password',
           ...templates.resetPassword(user.name, `${base}/reset-password?token=${token}`),
+        };
+        break;
+      }
+      case 'customer.password_reset_requested': {
+        const customer =
+          tenantId &&
+          (await this.prisma.customer.findFirst({
+            where: { id: String(payload.customerId), tenantId, status: 'ACTIVE' },
+            include: { tenant: { select: { name: true } } },
+          }));
+        if (!customer) return 'skipped';
+        const token = await this.customerResets.issue(tenantId, customer.id);
+        const { protocol } = new URL(base);
+        message = {
+          to: customer.email,
+          template: 'customer-reset-password',
+          ...templates.customerResetPassword(
+            customer.tenant.name,
+            customer.name,
+            `${protocol}//${String(payload.storeHost)}/reset-password?token=${token}`,
+          ),
         };
         break;
       }

@@ -81,7 +81,11 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'register'; next: str
             <p id="password-rule" className="text-xs text-slate-500">
               10 characters or more, with at least one letter and one number.
             </p>
-          ) : null}
+          ) : (
+            <Link href="/forgot-password" className="text-xs underline">
+              Forgot your password?
+            </Link>
+          )}
         </Field>
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? 'Please wait…' : isNew ? 'Create account' : 'Sign in'}

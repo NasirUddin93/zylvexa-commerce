@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { StorefrontModule } from '../storefront/storefront.module';
 import { CustomerAccountsService } from './customer-accounts.service';
 import { CustomerAddressesService } from './customer-addresses.service';
+import { CustomerPasswordResetsService } from './customer-password-resets.service';
 import { CustomerSessionsService } from './customer-sessions.service';
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
@@ -20,6 +21,7 @@ import {
     CustomerAccountsService,
     CustomerAddressesService,
     CustomerSessionsService,
+    CustomerPasswordResetsService,
   ],
   exports: [CustomerSessionsService, StorefrontModule],
 })

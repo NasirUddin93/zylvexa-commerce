@@ -13,7 +13,7 @@ own online store.
 >
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
-> Not built yet: guest checkout, customer password reset, subscription billing (rest of Phase 7) and Phase 8.
+> Not built yet: guest checkout, subscription billing (rest of Phase 7) and Phase 8.
 
 ## Stack
 

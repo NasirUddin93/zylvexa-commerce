@@ -14,6 +14,7 @@ import { QueueModule } from './infrastructure/queue/queue.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { UserTokensService } from './modules/auth/user-tokens.service';
+import { CustomerPasswordResetsService } from './modules/customers/customer-password-resets.service';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { EmailProcessor } from './modules/notifications/email.processor';
 import { InventoryAlertProcessor } from './modules/notifications/inventory-alert.processor';
@@ -49,6 +50,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
   providers: [
     MailService,
     UserTokensService,
+    CustomerPasswordResetsService,
     NotificationLogService,
     DeadLetterService,
     OutboxRelayService,

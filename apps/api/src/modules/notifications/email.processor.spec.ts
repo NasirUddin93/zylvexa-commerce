@@ -10,10 +10,12 @@ const order = {
   customer: { email: 'rahim@example.com', tenant: { name: 'Shop Alpha' } },
 };
 
-describe('EmailProcessor: orders', () => {
+describe('EmailProcessor', () => {
   const findFirst = jest.fn();
   const findShipment = jest.fn();
   const findReturn = jest.fn();
+  const findCustomer = jest.fn();
+  const issue = jest.fn();
   const send = jest.fn();
   const record = jest.fn();
   const processor = new EmailProcessor(
@@ -21,9 +23,11 @@ describe('EmailProcessor: orders', () => {
       order: { findFirst },
       shipment: { findFirst: findShipment },
       orderReturn: { findFirst: findReturn },
+      customer: { findFirst: findCustomer },
     } as never,
     { send } as never,
     {} as never,
+    { issue } as never,
     {} as never,
     { alreadySent: async () => false, record } as never,
     { get: () => 'http://localhost' } as never,
@@ -80,6 +84,27 @@ describe('EmailProcessor: orders', () => {
     const { text, html } = send.mock.calls[0][0];
     expect(text).toContain('cannot accept your return for order ORD-000001');
     expect(html).toContain('It was &lt;used&gt;');
+  });
+
+  it("links a new password to the customer's own store", async () => {
+    findCustomer.mockResolvedValue({
+      id: 'c1',
+      email: 'rahim@example.com',
+      name: 'Rahim',
+      tenant: { name: 'Shop Alpha' },
+    });
+    issue.mockResolvedValue('secret');
+    const payload = { customerId: 'c1', storeHost: 'alpha.localhost:3200' };
+    await expect(run('customer.password_reset_requested', payload)).resolves.toBe('sent');
+    expect(findCustomer.mock.calls[0][0].where).toEqual({
+      id: 'c1',
+      tenantId: 't1',
+      status: 'ACTIVE',
+    });
+    expect(issue).toHaveBeenCalledWith('t1', 'c1');
+    expect(send.mock.calls[0][0].text).toContain(
+      'http://alpha.localhost:3200/reset-password?token=secret',
+    );
   });
 
   it('never reads an order without a tenant', async () => {

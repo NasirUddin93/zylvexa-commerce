@@ -51,6 +51,14 @@ export const templates = {
       { href: link, label: 'Reset password' },
     ),
   }),
+  customerResetPassword: (store: string, name: string, link: string) => {
+    const body = `Choose a new password for your account at ${store}. This link expires in 30 minutes. If you did not ask for it, ignore this email.`;
+    return {
+      subject: `${store}: choose a new password`,
+      text: `Hi ${name},\n\n${body}\n\n${link}`,
+      html: layout(`Hi ${name}`, body, { href: link, label: 'Choose a new password' }),
+    };
+  },
   invitation: (tenantName: string, link: string) => ({
     subject: `You're invited to join ${tenantName} on Zylvexa`,
     text: `You have been invited to join ${tenantName}.\n\nAccept the invitation: ${link}\n\nThis invitation expires in 7 days.`,

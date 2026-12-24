@@ -13,7 +13,13 @@ import {
 import { CUSTOMER_STATUSES, type CustomerStatus } from '@zylvexa/contracts';
 import { IsPhone, IsText } from '../../../common/dto/field.decorators';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { ChangePasswordDto, LoginDto, PASSWORD_RULE } from '../../auth/dto/auth.dto';
+import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  LoginDto,
+  PASSWORD_RULE,
+  ResetPasswordDto,
+} from '../../auth/dto/auth.dto';
 
 export class RegisterCustomerDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
@@ -39,6 +45,10 @@ export class RegisterCustomerDto {
 }
 
 export class LoginCustomerDto extends LoginDto {}
+
+export class ForgotCustomerPasswordDto extends ForgotPasswordDto {}
+
+export class ResetCustomerPasswordDto extends ResetPasswordDto {}
 
 export class ChangeCustomerPasswordDto extends ChangePasswordDto {}
 

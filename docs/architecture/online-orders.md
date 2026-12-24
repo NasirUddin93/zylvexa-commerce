@@ -9,6 +9,7 @@ Customer routes (`/api/v1/storefront`) need the `x-storefront-host` header. "Cus
 | Endpoint                                                      | Access   |
 | ------------------------------------------------------------- | -------- |
 | `POST /auth/register`, `/auth/login`                          | Public   |
+| `POST /auth/forgot-password`, `/auth/reset-password`          | Public   |
 | `POST /auth/logout`                                           | Customer |
 | `GET`, `PATCH /account`, `POST /account/password`             | Customer |
 | `GET`, `POST /account/addresses`, `PUT`, `DELETE …/:id`       | Customer |
@@ -42,6 +43,10 @@ Customer routes (`/api/v1/storefront`) need the `x-storefront-host` header. "Cus
   tenant. A token from store A is answered with 401 at store B.
 - Sessions are opaque tokens checked on every request ([ADR 0007](../decisions/0007-customer-sessions.md)).
   Disabling a customer or changing the password ends them at once.
+- `POST /auth/forgot-password` answers the same whether or not the account exists. The emailed link leads
+  to the store where it was asked for, works once, for 30 minutes, and only the newest one works. Choosing
+  a new password signs out every device and lifts a lockout. The worker makes the token when it sends the
+  email, so the outbox and the queue never hold it.
 
 ## Cart
 
@@ -138,7 +143,7 @@ same 404 as an unknown order, and the route has the strict rate limit of the sig
 - Checkout reuses its `Idempotency-Key` until the address, note or total changes, so a repeated click or
   a retry after a lost answer places one order.
 - Rate limits count per IP address and route: 10 requests per minute for sign-in, registration, password
-  change and tracking, and 120 for the others, including checkout. **Every** call the storefront server makes
+  change and reset, and tracking, and 120 for the others, including checkout. **Every** call the storefront server makes
   must forward the shopper's `X-Forwarded-For` header, and the API needs `TRUST_PROXY=true`. Otherwise all
   shoppers of all stores share one limit.
 - Forward that header unchanged. The API trusts one proxy and uses the last address in it, which is the
@@ -147,5 +152,5 @@ same 404 as an unknown order, and the route has the strict rate limit of the sig
   `700` on the order.
 - `acceptsOrders` in `GET /tenant` is cached for a minute. Checkout always checks the current setting.
 
-Not built yet: guest checkout, customer password reset and email verification, customer groups and
+Not built yet: guest checkout, email verification for customers, customer groups and
 ledger, coupons and invoices.

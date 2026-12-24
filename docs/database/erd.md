@@ -55,6 +55,7 @@ erDiagram
   Customer ||--o| Cart : fills
   Cart ||--o{ CartItem : has
   ProductVariant ||--o{ CartItem : "wanted as"
+  Customer ||--o| CustomerPasswordReset : requested
   Customer ||--o{ Order : places
   Warehouse ||--o{ Order : fulfills
   Order ||--o{ OrderItem : has

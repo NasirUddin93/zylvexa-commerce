@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { CustomerPasswordResetsService } from '../src/modules/customers/customer-password-resets.service';
 import { ReservationsService } from '../src/modules/inventory/reservations.service';
 import {
   adjust,
@@ -180,6 +181,74 @@ describe('Online orders (e2e)', () => {
       await shop('get', '/account', shopper).expect(200);
       await shop('get', '/account', { ...shopper, token: other }).expect(401);
       await shop('post', '/auth/login', hostA, login).expect(401);
+    });
+
+    describe('forgotten password', () => {
+      const issue = ({ id }: Shopper) =>
+        t.app.get(CustomerPasswordResetsService).issue(a.tenantId, id);
+      const reset = (token: string, host = hostA, password = 'Another-Passw0rd') =>
+        shop('post', '/auth/reset-password', host, { token, password });
+
+      it('sends a link to the store that was asked, and tells nobody who has an account', async () => {
+        const shopper = await signUp();
+        const forgot = (email: string, host = hostA) =>
+          shop('post', '/auth/forgot-password', host, { email }).expect(200);
+        const known = await forgot(shopper.email.toUpperCase(), `${hostA}:3200`);
+        const unknown = await forgot(uniqueEmail('nobody'));
+        expect(known.body.message).toBe(unknown.body.message);
+        expect(known.body.data).toEqual(unknown.body.data);
+        // The same email at another store is another account, and there is none.
+        await forgot(shopper.email, hostB);
+        await shop('post', '/auth/forgot-password', 'evil.example', {
+          email: shopper.email,
+        }).expect(404);
+        const events = await t.prisma.outboxEvent.findMany({
+          where: { type: 'customer.password_reset_requested' },
+        });
+        expect(events).toMatchObject([
+          {
+            tenantId: a.tenantId,
+            payload: { customerId: shopper.id, storeHost: `${hostA}:3200` },
+          },
+        ]);
+      });
+
+      it('replaces the password once, unlocks the account and signs out every device', async () => {
+        const shopper = await signUp();
+        const signIn = (password: string) =>
+          shop('post', '/auth/login', hostA, { email: shopper.email, password });
+        for (let i = 0; i < 5; i++) await signIn('wrong-password-1').expect(401);
+        await signIn(PASSWORD).expect(423);
+
+        const replaced = await issue(shopper);
+        const token = await issue(shopper);
+        await reset(replaced).expect(400);
+        await reset(token, hostB).expect(400);
+        await reset(token, hostA, 'short').expect(400);
+        const both = await Promise.all([reset(token), reset(token)]);
+        expect(both.map((r) => r.status).sort()).toEqual([200, 400]);
+
+        await shop('get', '/account', shopper).expect(401);
+        await signIn(PASSWORD).expect(401);
+        await signIn('Another-Passw0rd').expect(200);
+      });
+
+      it('refuses links that are old, or older than a changed password', async () => {
+        const shopper = await signUp();
+        const expired = await issue(shopper);
+        await t.prisma.customerPasswordReset.updateMany({
+          where: { customerId: shopper.id },
+          data: { expiresAt: new Date(Date.now() - 1000) },
+        });
+        await reset(expired).expect(400);
+
+        const token = await issue(shopper);
+        await shop('post', '/account/password', shopper, {
+          currentPassword: PASSWORD,
+          newPassword: 'My-0wn-choice',
+        }).expect(200);
+        await reset(token).expect(400);
+      });
     });
 
     it('keeps an address book that only its owner can use', async () => {

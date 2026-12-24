@@ -5,6 +5,7 @@ export const OUTBOX_ROUTES = {
   'user.registered': QUEUES.EMAIL,
   'user.verification_requested': QUEUES.EMAIL,
   'user.password_reset_requested': QUEUES.EMAIL,
+  'customer.password_reset_requested': QUEUES.EMAIL,
   'invitation.created': QUEUES.EMAIL,
   'inventory.low_stock': QUEUES.INVENTORY_ALERT,
   'order.placed': QUEUES.EMAIL,
