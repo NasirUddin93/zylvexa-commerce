@@ -58,6 +58,14 @@ export class SteadfastCourier implements CourierAdapter {
     return null;
   }
 
+  /** Asks for the balance, because that changes nothing. They count wrong keys, so ask rarely. */
+  async accepts(keys: CourierKeys): Promise<boolean> {
+    const { status } = await this.call(keys, '/get_balance');
+    if (status === 401 || status === 403) return false;
+    if (status === 200) return true;
+    throw new ProviderUnavailableError(`Steadfast gave an unusable answer (HTTP ${status})`);
+  }
+
   async book(keys: CourierKeys, parcel: ParcelRequest): Promise<CourierBooking> {
     const { recipient: to } = parcel;
     const address = [to.line1, to.line2, to.city, to.region, to.postalCode];

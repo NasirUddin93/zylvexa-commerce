@@ -57,7 +57,12 @@ function AccountForm({ account }: { account: CourierAccountDto }) {
   const queryClient = useQueryClient();
   const tenantId = useAuthStore((s) => s.tenantId);
   const [hasKeys, setHasKeys] = useState(account.hasKeys);
-  const [form, setForm] = useState({ isEnabled: account.isEnabled, apiKey: '', secretKey: '' });
+  const [form, setForm] = useState({
+    // Whoever enters keys for the first time wants to use them.
+    isEnabled: account.isEnabled || !account.hasKeys,
+    apiKey: '',
+    secretKey: '',
+  });
   const save = useMutation({
     mutationFn: (body: { isEnabled: boolean; apiKey?: string; secretKey?: string }) =>
       api.put<CourierAccountDto>('/courier-account', body),
@@ -122,8 +127,15 @@ function AccountForm({ account }: { account: CourierAccountDto }) {
         a real parcel.
       </p>
       <Button type="submit" disabled={save.isPending}>
-        {save.isSuccess ? 'Saved' : 'Save changes'}
+        {save.isPending ? 'Checking…' : 'Save changes'}
       </Button>
+      {save.isSuccess ? (
+        <p role="status" className="text-sm text-emerald-700">
+          {form.isEnabled
+            ? 'Saved. Steadfast accepts these keys, so you can book parcels from an order now.'
+            : 'Saved. Booking at Steadfast is off.'}
+        </p>
+      ) : null}
     </form>
   );
 }

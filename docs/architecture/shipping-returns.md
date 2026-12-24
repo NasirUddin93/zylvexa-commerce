@@ -74,8 +74,9 @@ REQUESTED → APPROVED → RECEIVED
 
 ## Setting up Steadfast
 
-1. `CREDENTIALS_ENCRYPTION_KEY` must be set for the API and the worker.
-2. The business enters its API key and secret key in **Settings → Courier**. They are never shown again.
+1. `CREDENTIALS_ENCRYPTION_KEY` must be set for the API and the worker, except in development.
+2. The business enters its API key and secret key in **Settings → Courier**. When booking is on, the API
+   asks Steadfast for the balance first, and saves nothing if the keys are wrong. They are never shown again.
 3. Steadfast has **no test mode**: every booking is a real parcel. Without an account, use the
    [fake courier](../deployment/local-development.md#a-courier-without-an-account).
 

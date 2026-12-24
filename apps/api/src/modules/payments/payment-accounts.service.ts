@@ -4,7 +4,7 @@ import { type PaymentAccountDto, type StorefrontTenantDto } from '@zylvexa/contr
 import { compareDecimal } from '@zylvexa/shared-utils';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
-import { ProviderUnavailableError } from '../../common/errors/provider-unavailable.error';
+import { notSaved, ProviderUnavailableError } from '../../common/errors/provider-unavailable.error';
 import { SecretsService } from '../../config/secrets.service';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
@@ -13,6 +13,11 @@ import { type MerchantAccount } from './providers/payment-provider';
 import { SslcommerzProvider } from './providers/sslcommerz.provider';
 
 const PROVIDER = 'SSLCOMMERZ';
+
+type StoredAccount = Pick<
+  PaymentAccount,
+  'tenantId' | 'provider' | 'isLive' | 'merchantId' | 'secretEncrypted'
+>;
 
 /** Shoppers see this. It does not say why, because that is the store's business. */
 export const paymentUnavailable = (
@@ -47,17 +52,20 @@ export class PaymentAccountsService {
     const { tenantId } = ctx;
     const { secret, ...data } = dto;
     if (this.secrets.unavailable) throw AppException.badRequest(this.secrets.unavailable);
+    const current = await this.find(tenantId);
+    // The old password belongs to the old account.
+    const sameAccount = current?.merchantId === data.merchantId && current.isLive === data.isLive;
+    if (!secret && !sameAccount) {
+      throw AppException.badRequest('Enter the store password of this account');
+    }
+    const secretEncrypted = secret
+      ? this.secrets.encrypt(secret, this.context(tenantId))
+      : current!.secretEncrypted;
+    const saved = { ...data, secretEncrypted };
+    if (data.isEnabled && (secret || !current!.isEnabled)) {
+      await this.check({ ...saved, tenantId, provider: PROVIDER });
+    }
     await this.prisma.transaction(async (tx) => {
-      const current = await this.find(tenantId, tx);
-      // The old password belongs to the old account.
-      const sameAccount = current?.merchantId === data.merchantId && current.isLive === data.isLive;
-      if (!secret && !sameAccount) {
-        throw AppException.badRequest('Enter the store password of this account');
-      }
-      const secretEncrypted = secret
-        ? this.secrets.encrypt(secret, this.context(tenantId))
-        : current!.secretEncrypted;
-      const saved = { ...data, secretEncrypted };
       await tx.paymentAccount.upsert({
         where: { tenantId_provider: { tenantId, provider: PROVIDER } },
         create: { ...saved, tenantId, provider: PROVIDER },
@@ -121,13 +129,27 @@ export class PaymentAccountsService {
     return this.open(account);
   }
 
+  /** Without this, the first customer who wants to pay would find out that the account is wrong. */
+  private async check(account: StoredAccount): Promise<void> {
+    let accepted: boolean;
+    try {
+      accepted = await this.sslcommerz.accepts(this.open(account));
+    } catch (err) {
+      notSaved(err);
+    }
+    if (accepted) return;
+    throw AppException.badRequest(
+      `SSLCommerz does not accept this store ID and password in ${account.isLive ? 'live' : 'test'} mode`,
+    );
+  }
+
   private find(tenantId: string, client: Tx | PrismaService = this.prisma) {
     return client.paymentAccount.findUnique({
       where: { tenantId_provider: { tenantId, provider: PROVIDER } },
     });
   }
 
-  private open(a: PaymentAccount): MerchantAccount {
+  private open(a: StoredAccount): MerchantAccount {
     const { tenantId, provider, isLive, merchantId } = a;
     const secret = this.secrets.decrypt(a.secretEncrypted, this.context(tenantId));
     return { provider, isLive, merchantId, secret };

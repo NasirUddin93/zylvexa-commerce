@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { hkdfSync } from 'node:crypto';
 import { ProviderUnavailableError } from '../common/errors/provider-unavailable.error';
 import { decryptSecret, encryptSecret } from '../common/utils/crypto';
 import { AppConfigService } from './app-config.service';
@@ -34,6 +35,10 @@ export class SecretsService {
 
   private key(): Buffer | null {
     const key = this.config.get('CREDENTIALS_ENCRYPTION_KEY');
-    return key ? Buffer.from(key, 'base64') : null;
+    if (key) return Buffer.from(key, 'base64');
+    if (this.config.get('NODE_ENV') !== 'development') return null;
+    // On a developer's computer the settings work without preparing anything.
+    const secret = this.config.get('JWT_ACCESS_SECRET');
+    return Buffer.from(hkdfSync('sha256', secret, '', 'credentials-encryption', 32));
   }
 }

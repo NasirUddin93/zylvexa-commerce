@@ -187,6 +187,13 @@ describe('Shipping and returns (e2e)', () => {
       await book(id).expect(409);
       await staff('put', '/courier-account', { isEnabled: true }).expect(400);
       await staff('put', '/courier-account', { isEnabled: true, apiKey: 'x' }).expect(400);
+      const wrong = { isEnabled: true, ...FAKE_KEYS, secretKey: 'wrong' };
+      const refused = await staff('put', '/courier-account', wrong).expect(400);
+      expect(refused.body.message).toBe('Steadfast does not accept these keys');
+      courier.down = true;
+      await staff('put', '/courier-account', { isEnabled: true, ...FAKE_KEYS }).expect(409);
+      courier.down = false;
+      expect((await staff('get', '/courier-account').expect(200)).body.data.hasKeys).toBe(false);
       const saved = await staff('put', '/courier-account', {
         isEnabled: true,
         ...FAKE_KEYS,

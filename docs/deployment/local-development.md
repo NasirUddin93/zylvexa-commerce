@@ -24,15 +24,22 @@ pnpm dev:storefront           # http://<tenant-slug>.localhost:3200
   http://admin.localhost:8088 and http://demo-shop.localhost:8088
 - Monitoring: `docker compose --profile monitoring up -d` → Prometheus :9090, Grafana :3300
 
+## Real payment and courier keys
+
+A business enters its own keys in the admin, under **Settings → Online payments** and **Settings → Courier**. Saving
+asks SSLCommerz or Steadfast whether they are right, and they work from then on. On your computer nothing else
+is needed. A real server needs `CREDENTIALS_ENCRYPTION_KEY` first.
+
+Steadfast has no test mode: with real keys, every booking is a real parcel.
+
 ## Online payments without an account
 
 A fake SSLCommerz runs on your computer. No real money moves.
 
-1. In `.env` set `SSLCOMMERZ_SANDBOX_URL=http://localhost:4599` and a `CREDENTIALS_ENCRYPTION_KEY`
-   (`openssl rand -base64 32`), then restart the API and the worker.
+1. In `.env` set `SSLCOMMERZ_SANDBOX_URL=http://localhost:4599`, then restart the API and the worker.
 2. Start it: `pnpm --filter @zylvexa/api dev:fake-payments`
 3. In the admin, open Settings → Online payments. Enter store `teststore`, password `testpass`, leave
-   the mode on Test and tick "Customers can pay online".
+   the mode on Test and save.
 4. Order something in the store and choose "Pay online".
 
 It forgets everything when it stops, so pay before you restart it.
@@ -50,11 +57,9 @@ UPDATE tenant_subscriptions SET period_end = now() + interval '1 year';
 A fake Steadfast runs on your computer. No real parcel is sent. **Without the first step, bookings go to
 the real Steadfast.**
 
-1. In `.env` set `STEADFAST_API_URL=http://localhost:4600` and a `CREDENTIALS_ENCRYPTION_KEY`, then
-   restart the API and the worker.
+1. In `.env` set `STEADFAST_API_URL=http://localhost:4600`, then restart the API and the worker.
 2. Start it: `pnpm --filter @zylvexa/api dev:fake-courier`
-3. In the admin, open Settings → Courier. Enter API key `testkey`, secret key `testsecret` and tick
-   "Book parcels at Steadfast".
+3. In the admin, open Settings → Courier. Enter API key `testkey`, secret key `testsecret` and save.
 4. Move an order to "Ready to ship" and book the parcel.
 5. Open http://localhost:4600, choose what the courier reports, then press "Check now" in the order.
 

@@ -78,9 +78,10 @@ Orders with an attempt in `REVIEW` are left to staff.
 ## Setting it up
 
 1. Set `CREDENTIALS_ENCRYPTION_KEY` and `API_PUBLIC_URL` for the API and the worker. Without the key no
-   business can turn on online payment.
-2. The business enters its store ID and password in **Settings → Online payments**. The API checks them
-   with the provider and never shows the password again.
+   business can turn on online payment. In development a key is made from `JWT_ACCESS_SECRET`.
+2. The business enters its store ID and password in **Settings → Online payments**. When online payment is on,
+   the API asks the provider about them first. If they are wrong or nobody answers, nothing is saved.
+   The password is never shown again.
 3. In test mode everything runs in the provider's sandbox and no real money moves.
 4. Callbacks need an `API_PUBLIC_URL` that the internet can reach. Without one, payments are still found
    when the shopper returns or when the worker asks.

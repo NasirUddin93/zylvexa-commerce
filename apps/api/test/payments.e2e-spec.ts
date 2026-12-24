@@ -150,8 +150,24 @@ describe('Online payments (e2e)', () => {
       expect(refused.body.error.code).toBe('PAYMENT_UNAVAILABLE');
     });
 
-    it('never gives the password back', async () => {
+    it('is saved only when the provider accepts it', async () => {
+      const wrong = await staff('put', '/payment-account', { ...ACCOUNT, secret: 'wrong' });
+      expect(wrong.status).toBe(400);
+      expect(wrong.body.message).toContain('does not accept this store ID and password');
+      gateway.down = true;
+      const unknown = await staff('put', '/payment-account', ACCOUNT);
+      gateway.down = false;
+      expect(unknown.status).toBe(409);
+      expect(unknown.body.message).toContain('Nothing was saved');
+      expect((await staff('get', '/payment-account').expect(200)).body.data.hasSecret).toBe(false);
+
+      // An account that is not used yet may be wrong, until somebody turns it on.
+      const off = { ...ACCOUNT, secret: 'wrong', isEnabled: false };
+      await staff('put', '/payment-account', off).expect(200);
       await staff('put', '/payment-account', { ...ACCOUNT, secret: undefined }).expect(400);
+    });
+
+    it('never gives the password back', async () => {
       const saved = await staff('put', '/payment-account', ACCOUNT).expect(200);
       const read = await staff('get', '/payment-account').expect(200);
       expect(read.body.data).toEqual({

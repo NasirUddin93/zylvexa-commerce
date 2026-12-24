@@ -63,6 +63,8 @@ export interface PaymentProviderAdapter {
   readonly provider: PaymentProvider;
   /** Amounts outside these limits are refused before the shopper leaves the store. */
   readonly limits: { currency: string; min: string; max: string };
+  /** False when the provider says that this ID and password are wrong or switched off. */
+  accepts(account: MerchantAccount): Promise<boolean>;
   /** Opens an attempt and returns the page on which the shopper pays. */
   createPayment(account: MerchantAccount, request: PaymentRequest): Promise<string>;
   findPayment(account: MerchantAccount, reference: string): Promise<ProviderPayment>;

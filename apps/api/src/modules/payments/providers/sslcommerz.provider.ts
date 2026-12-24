@@ -1,7 +1,7 @@
 import { ProviderUnavailableError } from '../../../common/errors/provider-unavailable.error';
 import { Injectable } from '@nestjs/common';
 import { roundMoney } from '@zylvexa/shared-utils';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { safeEqual } from '../../../common/utils/crypto';
 import { AppConfigService } from '../../../config/app-config.service';
 import {
@@ -14,6 +14,7 @@ import {
 } from './payment-provider';
 
 const LIVE_URL = 'https://securepay.sslcommerz.com';
+const QUERY_PATH = '/validator/api/merchantTransIDvalidationAPI.php';
 const TIMEOUT_MS = 20_000;
 
 type Json = Record<string, unknown>;
@@ -63,6 +64,16 @@ export class SslcommerzProvider implements PaymentProviderAdapter {
   readonly limits = { currency: 'BDT', min: '10', max: '500000' };
 
   constructor(private readonly config: AppConfigService) {}
+
+  /** They have no call for this, so it looks up a payment that does not exist. */
+  async accepts(account: MerchantAccount): Promise<boolean> {
+    const res = await this.call(account, QUERY_PATH, {
+      method: 'GET',
+      params: { tran_id: randomUUID(), v: '1', format: 'json' },
+    });
+    // FAILED: wrong ID or password. INACTIVE: the store is switched off.
+    return !['FAILED', 'INACTIVE'].includes(text(res.APIConnect));
+  }
 
   async createPayment(account: MerchantAccount, r: PaymentRequest): Promise<string> {
     const res = await this.call(account, '/gwprocess/v4/api.php', {
@@ -205,7 +216,7 @@ export class SslcommerzProvider implements PaymentProviderAdapter {
 
   /** One endpoint looks up payments, starts refunds and looks up refunds. */
   private async query(account: MerchantAccount, params: Record<string, string>): Promise<Json> {
-    const res = await this.call(account, '/validator/api/merchantTransIDvalidationAPI.php', {
+    const res = await this.call(account, QUERY_PATH, {
       method: 'GET',
       params: { ...params, v: '1', format: 'json' },
     });

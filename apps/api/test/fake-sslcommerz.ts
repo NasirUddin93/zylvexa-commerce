@@ -104,7 +104,7 @@ export class FakeSslcommerz {
       answer = known
         ? this.open(params, url.origin)
         : { status: 'FAILED', failedreason: 'Store Credential Error Or Store is De-active' };
-    } else if (!known) answer = { APIConnect: 'INVALID_REQUEST' };
+    } else if (!known) answer = { APIConnect: 'FAILED', no_of_trans_found: 0, element: [] };
     else if (url.pathname.endsWith('/validationserverAPI.php'))
       answer = this.validate(params.val_id);
     else answer = this.query(params);

@@ -66,7 +66,8 @@ function AccountForm({ account }: { account: PaymentAccountDto }) {
   const tenantId = useAuthStore((s) => s.tenantId);
   const [saved, setSaved] = useState(account);
   const [form, setForm] = useState({
-    isEnabled: account.isEnabled,
+    // Whoever enters an account for the first time wants to use it.
+    isEnabled: account.isEnabled || !account.hasSecret,
     isLive: account.isLive,
     merchantId: account.merchantId,
     secret: '',
@@ -148,8 +149,15 @@ function AccountForm({ account }: { account: PaymentAccountDto }) {
         payments need the account they were paid on. The store may take a minute to show changes.
       </p>
       <Button type="submit" disabled={save.isPending}>
-        {save.isSuccess ? 'Saved' : 'Save changes'}
+        {save.isPending ? 'Checking…' : 'Save changes'}
       </Button>
+      {save.isSuccess ? (
+        <p role="status" className="text-sm text-emerald-700">
+          {saved.isEnabled
+            ? 'Saved. SSLCommerz accepts this account, so customers can pay online now.'
+            : 'Saved. Online payment is off.'}
+        </p>
+      ) : null}
     </form>
   );
 }

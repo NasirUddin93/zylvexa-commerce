@@ -37,6 +37,8 @@ export interface CourierAdapter {
   readonly courier: Courier;
   readonly name: string;
   readonly currency: string;
+  /** False when the courier says that these keys are wrong. */
+  accepts(keys: CourierKeys): Promise<boolean>;
   /** Why this address cannot be used, or null. Asked before anything is saved. */
   refuses(recipient: AddressDto): string | null;
   book(keys: CourierKeys, parcel: ParcelRequest): Promise<CourierBooking>;

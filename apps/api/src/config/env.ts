@@ -42,7 +42,10 @@ export const envSchema = z.object({
 
   /** Where payment providers reach this API from the internet. */
   API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
-  /** Encrypts the merchant passwords of the businesses. Without it nobody can pay online. */
+  /**
+   * Encrypts the merchant passwords and courier keys of the businesses. Without it nobody can pay
+   * online, except in development, where a key is made from JWT_ACCESS_SECRET.
+   */
   CREDENTIALS_ENCRYPTION_KEY: z
     .string()
     .refine((v) => v === '' || Buffer.from(v, 'base64').length === 32, {

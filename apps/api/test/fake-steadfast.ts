@@ -59,8 +59,9 @@ export class FakeSteadfast {
       req.headers['api-key'] !== FAKE_KEYS.apiKey ||
       req.headers['secret-key'] !== FAKE_KEYS.secretKey
     ) {
-      return send(401, { message: 'Unauthorized' });
+      return send(401, { status: 401, message: 'Unauthorized Access (invalid API credentials)' });
     }
+    if (pathname === '/get_balance') return send(200, { status: 200, current_balance: 0 });
     if (pathname === '/create_order') {
       const fields = JSON.parse(body) as Record<string, unknown>;
       const invoice = String(fields.invoice);

@@ -13,7 +13,11 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
-import { CurrentTenant, RequirePermissions } from '../../common/decorators/auth.decorators';
+import {
+  AuthThrottle,
+  CurrentTenant,
+  RequirePermissions,
+} from '../../common/decorators/auth.decorators';
 import { Idempotent, ResponseMessage } from '../../common/decorators/http.decorators';
 import { CourierAccountsService } from './courier-accounts.service';
 import { CreateShipmentDto, ListShipmentsDto, UpdateCourierAccountDto } from './dto/shipment.dto';
@@ -30,6 +34,8 @@ export class CourierAccountsController {
     return this.accounts.get(ctx);
   }
 
+  // Every save can ask the provider whether the keys are right.
+  @AuthThrottle()
   @Put()
   @ResponseMessage('Courier account updated')
   update(@CurrentTenant() ctx: TenantContext, @Body() dto: UpdateCourierAccountDto) {

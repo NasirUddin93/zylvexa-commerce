@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type CourierAccountDto } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
-import { ProviderUnavailableError } from '../../common/errors/provider-unavailable.error';
+import { notSaved, ProviderUnavailableError } from '../../common/errors/provider-unavailable.error';
 import { SecretsService } from '../../config/secrets.service';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
@@ -49,15 +49,18 @@ export class CourierAccountsService {
     if (this.secrets.unavailable) throw AppException.badRequest(this.secrets.unavailable);
     if (!apiKey !== !secretKey) throw AppException.badRequest('Enter both keys');
     const keys = apiKey && secretKey ? ({ apiKey, secretKey } satisfies CourierKeys) : null;
+    const current = await this.find(tenantId);
+    if (!keys && !current) throw AppException.badRequest('Enter both keys');
+    const data = {
+      isEnabled,
+      secretEncrypted: keys
+        ? this.secrets.encrypt(JSON.stringify(keys), this.context(tenantId))
+        : current!.secretEncrypted,
+    };
+    if (isEnabled && (keys || !current!.isEnabled)) {
+      await this.check(keys ?? (await this.keys(tenantId).catch(notSaved)));
+    }
     await this.prisma.transaction(async (tx) => {
-      const current = await this.find(tenantId, tx);
-      if (!keys && !current) throw AppException.badRequest('Enter both keys');
-      const data = {
-        isEnabled,
-        secretEncrypted: keys
-          ? this.secrets.encrypt(JSON.stringify(keys), this.context(tenantId))
-          : current!.secretEncrypted,
-      };
       await tx.courierAccount.upsert({
         where: { tenantId_courier: { tenantId, courier: COURIER } },
         create: { ...data, tenantId, courier: COURIER },
@@ -100,6 +103,12 @@ export class CourierAccountsService {
     return JSON.parse(
       this.secrets.decrypt(account.secretEncrypted, this.context(tenantId)),
     ) as CourierKeys;
+  }
+
+  /** Without this, the first parcel would show that the keys are wrong. */
+  private async check(keys: CourierKeys): Promise<void> {
+    if (await this.steadfast.accepts(keys).catch(notSaved)) return;
+    throw AppException.badRequest('Steadfast does not accept these keys');
   }
 
   private find(tenantId: string, client: Tx | PrismaService = this.prisma) {
