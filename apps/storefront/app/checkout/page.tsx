@@ -1,22 +1,28 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { OrderItems } from '@/components/order-items';
-import { Totals } from '@/components/totals';
 import { CheckoutForm } from '@/features/checkout/checkout-form';
+import { getStore } from '@/lib/api';
 import { COUNTRIES, homeCountry } from '@/lib/countries';
 import { getAddresses, getCart, getProfile, orSignIn } from '@/lib/customer';
 
 export const metadata: Metadata = { title: 'Checkout', robots: { index: false } };
 
 export default async function CheckoutPage() {
-  const [cart, profile, addresses] = await Promise.all([getCart(), getProfile(), getAddresses()]);
-  const { items, canCheckout, ...totals } = orSignIn(cart, '/checkout');
+  const [cart, profile, addresses, store] = await Promise.all([
+    getCart(),
+    getProfile(),
+    getAddresses(),
+    getStore(),
+  ]);
+  const { items, canCheckout, deliveryZones, ...totals } = orSignIn(cart, '/checkout');
   const { name, phone } = orSignIn(profile, '/checkout');
   if (items.length === 0) redirect('/cart');
 
   return (
     <CheckoutForm
-      total={totals.total}
+      totals={totals}
+      deliveryZones={deliveryZones}
       canCheckout={canCheckout}
       addresses={orSignIn(addresses, '/checkout')}
       defaults={{
@@ -25,6 +31,7 @@ export default async function CheckoutPage() {
         countryCode: homeCountry(totals.currency),
       }}
       countries={COUNTRIES}
+      onlinePayment={store?.onlinePayment ?? null}
       summary={
         <>
           <h2 className="font-semibold">Your order</h2>
@@ -32,7 +39,6 @@ export default async function CheckoutPage() {
             items={items.filter((item) => item.issue !== 'UNAVAILABLE')}
             currency={totals.currency}
           />
-          <Totals totals={totals} />
         </>
       }
     />

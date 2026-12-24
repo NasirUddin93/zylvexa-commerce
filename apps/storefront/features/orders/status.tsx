@@ -15,8 +15,17 @@ const STATUS: Record<OrderStatus, { label: string; variant: BadgeProps['variant'
   PARTIALLY_RETURNED: { label: 'Partly returned', variant: 'secondary' },
 };
 
-export function StatusBadge({ status }: { status: OrderStatus }) {
-  const { label, variant } = STATUS[status];
+export function StatusBadge({
+  status,
+  canPay = false,
+}: {
+  status: OrderStatus;
+  /** The order waits for the customer, not for the store. */
+  canPay?: boolean;
+}) {
+  const { label, variant } = canPay
+    ? { label: 'Waiting for payment', variant: 'warning' as const }
+    : STATUS[status];
   return <Badge variant={variant}>{label}</Badge>;
 }
 

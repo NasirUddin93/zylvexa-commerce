@@ -39,7 +39,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                   <LocalTime iso={order.createdAt} />
                 </span>
               </span>
-              <StatusBadge status={order.status} />
+              <StatusBadge status={order.status} canPay={order.canPay} />
               <span className="font-semibold">{formatMoney(order.total, order.currency)}</span>
             </Link>
           </li>

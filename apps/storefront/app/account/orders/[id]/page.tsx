@@ -1,3 +1,5 @@
+import type { CustomerOrderDto } from '@zylvexa/contracts';
+import { formatMoney } from '@zylvexa/shared-utils';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
@@ -5,6 +7,9 @@ import { OrderItems } from '@/components/order-items';
 import { Totals } from '@/components/totals';
 import { AddressText } from '@/features/account/address-text';
 import { CancelOrder } from '@/features/orders/cancel-order';
+import { Parcel } from '@/features/orders/parcel';
+import { OnlinePayment } from '@/features/orders/payment';
+import { Returns } from '@/features/orders/returns';
 import { StatusBadge, Timeline } from '@/features/orders/status';
 import { COUNTRIES } from '@/lib/countries';
 import { getOrder, orSignIn } from '@/lib/customer';
@@ -13,20 +18,35 @@ export const metadata: Metadata = { title: 'Your order', robots: { index: false 
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ placed?: string }>;
+  searchParams: Promise<{ placed?: string; returned?: string }>;
 };
+
+function paymentNote(order: CustomerOrderDto): string | null {
+  switch (order.paymentStatus) {
+    case 'PAID':
+      return 'Paid';
+    case 'REFUNDED':
+      return 'Refunded';
+    case 'PARTIALLY_REFUNDED':
+      return `Paid, of which ${formatMoney(order.refundedTotal, order.currency)} was refunded`;
+    case 'UNPAID':
+      return order.status === 'CANCELLED' || order.status === 'FAILED' ? null : 'Not paid yet';
+  }
+}
 
 export default async function OrderPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { order } = orSignIn(await getOrder(id), `/account/orders/${encodeURIComponent(id)}`);
+  const { placed, returned } = await searchParams;
+  const { order } = orSignIn(
+    await getOrder(id, !!returned),
+    `/account/orders/${encodeURIComponent(id)}${returned ? '?returned=1' : ''}`,
+  );
   if (!order) notFound();
-  const { placed } = await searchParams;
-  const open = order.status !== 'CANCELLED' && order.status !== 'FAILED';
-  const paymentNote = order.paymentStatus === 'PAID' ? 'Paid' : open ? 'Not paid yet' : null;
+  const online = order.paymentMethod === 'ONLINE';
 
   return (
     <>
-      {placed && order.status === 'PENDING' ? (
+      {placed && order.status === 'PENDING' && !online ? (
         <p
           role="status"
           className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
@@ -34,9 +54,10 @@ export default async function OrderPage({ params, searchParams }: Props) {
           Thank you! The store has received your order and will confirm it soon.
         </p>
       ) : null}
+      {online ? <OnlinePayment order={order} returned={!!returned} /> : null}
       <header className="space-y-1">
         <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold">
-          Order {order.number} <StatusBadge status={order.status} />
+          Order {order.number} <StatusBadge status={order.status} canPay={order.canPay} />
         </h1>
         <p className="text-sm text-slate-500">
           Placed <LocalTime iso={order.createdAt} />
@@ -47,7 +68,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
         <OrderItems items={order.items} currency={order.currency} />
         <Totals totals={order} />
         <p className="text-sm text-slate-500">
-          Cash on delivery{paymentNote ? ` · ${paymentNote}` : ''}
+          {[online ? 'Online payment' : 'Cash on delivery', paymentNote(order)]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </section>
       <div className="grid gap-6 sm:grid-cols-2">
@@ -60,9 +83,11 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </section>
         <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Progress</h2>
+          {order.shipment ? <Parcel shipment={order.shipment} /> : null}
           <Timeline entries={order.timeline} />
         </section>
       </div>
+      <Returns order={order} />
       {order.canCancel ? <CancelOrder id={order.id} /> : null}
     </>
   );

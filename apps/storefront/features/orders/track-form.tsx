@@ -4,6 +4,7 @@ import { Button, Field, Input } from '@zylvexa/ui';
 import { FormMessage } from '@/components/form-message';
 import { text, useSubmit } from '@/components/use-submit';
 import { type TrackResult, trackOrder } from './actions';
+import { Parcel } from './parcel';
 import { StatusBadge, Timeline } from './status';
 
 export function TrackForm() {
@@ -49,6 +50,7 @@ export function TrackForm() {
           <h2 className="flex flex-wrap items-center gap-2 font-semibold">
             {order.number} <StatusBadge status={order.status} />
           </h2>
+          {order.shipment ? <Parcel shipment={order.shipment} /> : null}
           <Timeline entries={order.timeline} />
         </section>
       ) : null}

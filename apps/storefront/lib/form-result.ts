@@ -6,6 +6,11 @@ export interface FormResult {
   error?: string;
   /** Messages by field name. */
   fields?: Record<string, string>;
+  /**
+   * Another site to go to, such as a payment page. The browser goes there itself: `redirect()` in a
+   * server action leaves the form without a result when it leads to another site.
+   */
+  goTo?: string;
 }
 
 const PASSWORD = 'Use 10 to 128 characters with at least one letter and one number';

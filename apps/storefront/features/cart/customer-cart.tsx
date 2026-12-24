@@ -62,6 +62,11 @@ export function CustomerCart({ cart }: { cart: CartDto }) {
       summary={
         <>
           <Totals totals={cart} />
+          {cart.deliveryZones.length ? (
+            <p className="text-xs text-slate-500">
+              The delivery fee depends on your address. You see it at checkout.
+            </p>
+          ) : null}
           <FormMessage result={result} />
           {cart.canCheckout ? (
             <CheckoutLink />

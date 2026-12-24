@@ -4,6 +4,8 @@ import { unstable_rethrow } from 'next/navigation';
 import { type FormEvent, useState, useTransition } from 'react';
 import type { FormResult } from '@/lib/form-result';
 
+const LEAVING_MS = 10_000;
+
 /**
  * Runs a server action when a form is submitted. It uses onSubmit because React empties a form after
  * its `action`, also when the server refuses the input.
@@ -19,7 +21,13 @@ export function useSubmit<R extends FormResult>(
     const form = new FormData(element);
     start(async () => {
       try {
-        setResult(await run(form, element));
+        const answer = await run(form, element);
+        if (answer.goTo) {
+          window.location.assign(answer.goTo);
+          // Keeps the button disabled while the other site loads, but not for a shopper who returns.
+          await new Promise((resolve) => setTimeout(resolve, LEAVING_MS));
+        }
+        setResult(answer);
       } catch (error) {
         // Redirects of a server action arrive as errors, and Next.js handles them.
         unstable_rethrow(error);

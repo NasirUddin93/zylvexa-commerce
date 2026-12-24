@@ -39,10 +39,16 @@ export const getAddresses = async () =>
 export const getOrders = (page: number) =>
   read<CustomerOrderDto[]>(`/orders?page=${page}&pageSize=10`);
 
-/** `order` is null when the customer has no such order. */
+/**
+ * `order` is null when the customer has no such order. `checkPayment` first asks the payment
+ * provider for news, which is safe to repeat.
+ */
 export const getOrder = cache(
-  async (id: string): Promise<{ order: CustomerOrderDto | null } | null> => {
-    const result = await asCustomer<CustomerOrderDto>(`/orders/${encodeURIComponent(id)}`);
+  async (id: string, checkPayment = false): Promise<{ order: CustomerOrderDto | null } | null> => {
+    const path = `/orders/${encodeURIComponent(id)}`;
+    const result = await (checkPayment
+      ? asCustomer<CustomerOrderDto>(`${path}/payment-check`, { method: 'POST' })
+      : asCustomer<CustomerOrderDto>(path));
     if (!result) return null;
     if (result.ok) return { order: result.data };
     // 400: the address holds something that is not an id.
