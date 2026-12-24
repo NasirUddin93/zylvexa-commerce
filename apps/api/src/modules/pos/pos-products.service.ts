@@ -21,18 +21,16 @@ export class PosProductsService {
     await this.access.warehouse(ctx, q.warehouseId);
     const search = q.search?.trim();
     const contains = { contains: search, mode: 'insensitive' as const };
+    // SKUs are stored in capitals. Ignoring case would be slower, and for a scan read the whole catalog.
+    const inSku = { contains: search?.toUpperCase() };
     const where: Prisma.ProductVariantWhereInput = {
       tenantId: ctx.tenantId,
       id: q.variantIds && { in: q.variantIds },
       isActive: true,
       product: { status: 'ACTIVE' },
       AND: [
-        q.code
-          ? { OR: [{ barcode: q.code }, { sku: { equals: q.code, mode: 'insensitive' } }] }
-          : {},
-        search
-          ? { OR: [{ name: contains }, { sku: contains }, { product: { name: contains } }] }
-          : {},
+        q.code ? { OR: [{ barcode: q.code }, { sku: q.code.toUpperCase() }] } : {},
+        search ? { OR: [{ name: contains }, { sku: inSku }, { product: { name: contains } }] } : {},
       ],
     };
     const [rows, total] = await this.prisma.$transaction([

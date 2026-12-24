@@ -1,9 +1,16 @@
 # Runbook: database recovery
 
-1. Declare the incident; stop the API and worker to prevent further writes.
-2. Decide the recovery point (last good backup or a PITR timestamp before the incident).
-3. Restore into a **new** database (`restore-db.sh <file> zylvexa_recovered` or provider PITR).
-4. Validate: tenant counts, latest orders/adjustments, and that `inventory_balances.on_hand` equals
-   `SUM(inventory_movements.quantity)` per balance.
-5. Point `DATABASE_URL` at the recovered database, start API then worker, watch health and error rate.
-6. Communicate data loss window to affected tenants; write the post-mortem.
+1. Declare the incident; stop the API and worker to prevent further writes: `docker compose stop api worker`.
+2. If the damaged database can still be read, back it up too (`backup-db.sh <other dir>`). It has the sales made
+   since the last good backup.
+3. Decide the recovery point (last good backup or a PITR timestamp before the incident).
+4. Restore into a **new** database: `infrastructure/scripts/restore-db.sh <file> zylvexa_recovered`, or provider PITR.
+5. Validate what the script shows: the number of businesses, orders and sales, the time of the last change, and
+   `stock_not_matching_its_ledger`, which must be 0.
+6. Set `POSTGRES_DB=zylvexa_recovered` in `.env` (or `DATABASE_URL`, with a managed database). If the backup is older
+   than the running version, run the migrations: `docker compose --profile app run --rm migrate`.
+7. Start the API, then the worker: `docker compose --profile app up -d`. Watch health and error rate. The nightly
+   backup reads the name from the same `.env`; run `backup-db.sh` once and check that it backs up the new database.
+8. Compare with the outside world what happened after the recovery point: online payments with the merchant panel of
+   SSLCommerz ([payment failure](payment-failure.md)), parcels with the courier, and stock by counting.
+9. Communicate data loss window to affected tenants; write the post-mortem. Keep the old database until then.

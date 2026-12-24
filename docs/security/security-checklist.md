@@ -17,4 +17,5 @@ Before each release:
       storefront passes it on, and the API counts rate limits per visitor with it
 - [ ] `CREDENTIALS_ENCRYPTION_KEY` is set, the same on API and worker, and backed up apart from the database
 - [ ] TLS on Nginx, `/api/metrics` not reachable from the internet
-- [ ] Backups taken and a restore drill passed this month
+- [ ] Encrypted backups are made every night and copied to another place, and `restore-drill.sh` passed this month
+      ([how](../deployment/backup-restore.md))

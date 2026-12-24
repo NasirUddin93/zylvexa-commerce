@@ -5,6 +5,7 @@
 **/dist-e2e
 e2e
 **/coverage
+**/test-results
 **/.env
 **/.env.*
 !**/.env.example

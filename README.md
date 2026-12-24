@@ -15,8 +15,9 @@ own online store.
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
 > Not built yet: guest checkout, and of Phase 8 everything but the
-> [browser tests](docs/deployment/local-development.md#browser-tests): load tests, restore and rollback drills, and
-> the deployment itself.
+> [browser tests](docs/deployment/local-development.md#browser-tests), the
+> [load tests](docs/deployment/load-testing.md) and the [restore drill](docs/deployment/backup-restore.md):
+> more monitoring, incident procedures, a rollback drill and the deployment itself.
 
 ## Stack
 
@@ -77,6 +78,7 @@ pnpm lint && pnpm typecheck
 pnpm test                # unit tests
 pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront, online orders, payments and refunds, subscriptions, worker, paging)
 pnpm test:browser        # the workflows of the plan in Chrome, against production builds (needs `pnpm infra:up`)
+pnpm test:load           # sign-ins, product pages, checkouts and tills under load (needs `pnpm infra:up`)
 ```
 
 ## Containers
