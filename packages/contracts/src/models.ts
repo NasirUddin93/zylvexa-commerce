@@ -25,6 +25,7 @@ import type {
   SupplierPaymentMethod,
   SupplierReturnReason,
   TransferStatus,
+  SalesChannel,
 } from './enums';
 import type { PermissionKey } from './permissions';
 
@@ -507,6 +508,128 @@ export interface PosSalesReportDto {
   })[];
   /** Sessions closed in the period and their combined counted − expected cash. */
   closures: { currency: string; sessionCount: number; cashDifference: DecimalString }[];
+}
+
+/**
+ * What was sold in a period. A POS sale counts when it is made, an online order when it ships. A
+ * failed delivery, goods that come back and refunds count on the day they happen. Only `tax` is tax;
+ * the other amounts exclude it, except `refunds`.
+ */
+export interface SalesFiguresDto {
+  currency: string;
+  /** POS sales and shipped orders, less failed deliveries. */
+  saleCount: number;
+  /** Units sold less units returned. */
+  quantity: number;
+  /** At list price, before discounts. */
+  gross: DecimalString;
+  discounts: DecimalString;
+  /** Goods of returns and of failed deliveries. */
+  returns: DecimalString;
+  deliveryFees: DecimalString;
+  /** Money given back beyond the value of returned goods, e.g. as goodwill. Negative when goods follow later. */
+  refunds: DecimalString;
+  /** gross − discounts − returns + deliveryFees − refunds */
+  revenue: DecimalString;
+  /** Cost at the time of sale of the goods that left the stock and did not go back into it. */
+  cost: DecimalString;
+  /** revenue − cost */
+  profit: DecimalString;
+  /** Collected for the tax office; not part of the revenue. */
+  tax: DecimalString;
+  /** Units that were sold without a cost price, which makes the profit look too high. */
+  uncostedQuantity: number;
+}
+
+/** Amounts in different currencies are never added together. */
+export interface SalesReportDto {
+  /** Days start and end in this time zone, the one of the business. */
+  timezone: string;
+  totals: SalesFiguresDto[];
+  /** One row per day, month, branch or channel with activity. `key`: YYYY-MM-DD, YYYY-MM, id or name. */
+  rows: (SalesFiguresDto & { key: string; label: string })[];
+}
+
+/** Without delivery fees and refunds, which belong to no product. */
+export interface ProductSalesRowDto {
+  variantId: string;
+  sku: string;
+  name: string;
+  currency: string;
+  quantity: number;
+  revenue: DecimalString;
+  cost: DecimalString;
+  profit: DecimalString;
+}
+
+/** Online customers; POS sales have none. */
+export interface CustomerSalesRowDto {
+  customerId: string;
+  name: string;
+  email: string;
+  currency: string;
+  /** Shipped orders less failed deliveries. */
+  orderCount: number;
+  quantity: number;
+  revenue: DecimalString;
+  /** When the last order of the period was shipped. */
+  lastOrderAt: string | null;
+}
+
+/** Money that came in and went back, whenever the goods moved. */
+export interface PaymentReportDto {
+  totals: PaymentReportAmountsDto[];
+  rows: (PaymentReportAmountsDto & { channel: SalesChannel; method: string })[];
+}
+
+export interface PaymentReportAmountsDto {
+  currency: string;
+  paymentCount: number;
+  received: DecimalString;
+  refundCount: number;
+  refunded: DecimalString;
+  net: DecimalString;
+}
+
+/** Stock on hand now, at the cost price and the selling price in the catalog. */
+export interface StockValueDto {
+  currency: string;
+  units: number;
+  cost: DecimalString;
+  /** At selling prices, without tax. */
+  retail: DecimalString;
+  /** Units without a cost price. */
+  uncostedUnits: number;
+}
+
+export interface StockValueReportDto {
+  totals: StockValueDto[];
+  byWarehouse: (StockValueDto & { warehouseId: string; warehouseName: string })[];
+  /** Dispatched and not yet received by the other warehouse, so in no warehouse. */
+  inTransit: StockValueDto[];
+}
+
+export interface StockValueRowDto extends StockValueDto {
+  variantId: string;
+  sku: string;
+  name: string;
+  unitCost: DecimalString;
+}
+
+/** opening + received + sold + returned + adjusted + transferred = closing. Outgoing is negative. */
+export interface StockMovementRowDto {
+  variantId: string;
+  sku: string;
+  name: string;
+  opening: number;
+  /** From suppliers, less what went back to them. */
+  received: number;
+  sold: number;
+  /** By customers, back into stock. */
+  returned: number;
+  adjusted: number;
+  transferred: number;
+  closing: number;
 }
 
 export interface AuditLogDto {

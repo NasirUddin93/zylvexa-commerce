@@ -531,6 +531,7 @@ model InventoryMovement {
 
   @@index([tenantId, warehouseId, variantId, createdAt])
   @@index([tenantId, referenceType, referenceId])
+  @@index([tenantId, createdAt])
   @@map("inventory_movements")
 }
 
@@ -1032,6 +1033,7 @@ model PosPayment {
   sale PosSale @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, saleId])
+  @@index([tenantId, createdAt])
   @@map("pos_payments")
 }
 
@@ -1367,6 +1369,7 @@ model OrderStatusHistory {
   order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, orderId])
+  @@index([tenantId, toStatus, createdAt])
   @@map("order_status_history")
 }
 
@@ -1392,6 +1395,7 @@ model OrderPayment {
   @@unique([tenantId, id])
   @@unique([tenantId, paymentId])
   @@index([tenantId, orderId])
+  @@index([tenantId, createdAt])
   @@map("order_payments")
 }
 
@@ -1475,6 +1479,7 @@ model Refund {
   @@index([tenantId, orderId])
   @@index([tenantId, orderPaymentId])
   @@index([status, checkedAt])
+  @@index([tenantId, completedAt])
   @@map("refunds")
 }
 
@@ -1628,6 +1633,7 @@ model OrderReturn {
   @@unique([tenantId, id])
   @@index([tenantId, orderId])
   @@index([tenantId, status, createdAt])
+  @@index([tenantId, receivedAt])
   @@map("order_returns")
 }
 

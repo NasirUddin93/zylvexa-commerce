@@ -4,15 +4,16 @@ Multi-tenant SaaS commerce and business management platform: one account can run
 businesses, each with branches, warehouses, staff roles, a product catalog, a stock ledger and its
 own online store.
 
-> Status: **Phases 0–6 of [`plan.md`](plan.md) are implemented**: foundation; authentication, tenants,
+> Status: **Phases 0–6 of [`plan.md`](plan.md) and the reports of Phase 7 are implemented**: foundation; authentication, tenants,
 > RBAC, branches, audit; catalog and inventory; purchasing; point of sale; online orders with customer
 > accounts, cart, checkout and order tracking ([rules](docs/architecture/online-orders.md)); online
 > payments and refunds with SSLCommerz ([rules](docs/architecture/payments.md)); delivery zones, courier
-> bookings with Steadfast, and returns ([rules](docs/architecture/shipping-returns.md)).
+> bookings with Steadfast, and returns ([rules](docs/architecture/shipping-returns.md)); sales, profit,
+> payment and stock reports ([rules](docs/architecture/reports.md)).
 >
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
-> Not built yet: guest checkout, customer password reset, and Phases 7–8 (sales reports, SaaS billing).
+> Not built yet: guest checkout, customer password reset, subscription billing (rest of Phase 7) and Phase 8.
 
 ## Stack
 

@@ -8,6 +8,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsTimeZone,
   IsUUID,
   Length,
   Matches,
@@ -40,7 +41,7 @@ export class CreateTenantDto {
   currency?: string;
 
   @IsOptional()
-  @IsString()
+  @IsTimeZone({ message: 'timezone must be a name such as Asia/Dhaka' })
   @MaxLength(64)
   timezone?: string;
 }
@@ -54,7 +55,7 @@ export class UpdateTenantDto {
   name?: string;
 
   @IsOptional()
-  @IsString()
+  @IsTimeZone({ message: 'timezone must be a name such as Asia/Dhaka' })
   @MaxLength(64)
   timezone?: string;
 }

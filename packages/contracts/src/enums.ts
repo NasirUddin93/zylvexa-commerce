@@ -169,3 +169,6 @@ export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
 /** Why a cart line cannot be ordered right now. */
 export const CART_ISSUES = ['UNAVAILABLE', 'INSUFFICIENT_STOCK'] as const;
 export type CartIssue = (typeof CART_ISSUES)[number];
+
+export const SALES_CHANNELS = ['POS', 'ONLINE'] as const;
+export type SalesChannel = (typeof SALES_CHANNELS)[number];

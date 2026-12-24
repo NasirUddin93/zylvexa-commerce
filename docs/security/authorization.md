@@ -21,5 +21,7 @@
   moves, ships, cancels and settles them and handles returns. Cashiers can look up orders but not change
   them. Online store settings and the payment and courier accounts need `tenant.manage`.
 - **Refunds** need `orders.refund` as well as `orders.read`.
+- **Reports** need `reports.view`, and the customer report also `customers.read`. Branch-limited members see only
+  their branches. Every CSV download is written to the audit log.
 - **Storefront customers** are not members and hold no permissions. `@CustomerRoute()` replaces the staff
   guards on their routes, and services filter by tenant **and** customer.

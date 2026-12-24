@@ -3,6 +3,7 @@ import {
   type ExecutionContext,
   Injectable,
   type NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { type ApiSuccess } from '@zylvexa/contracts';
@@ -21,7 +22,9 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
     const message = this.reflector.getAllAndOverride<string>(RESPONSE_MESSAGE_KEY, targets) ?? 'OK';
 
     return next.handle().pipe(
-      map((result): ApiSuccess<unknown, unknown> => {
+      map((result): ApiSuccess<unknown, unknown> | StreamableFile => {
+        // A download, e.g. a report as CSV.
+        if (result instanceof StreamableFile) return result;
         if (result instanceof Paginated) {
           return { success: true, message, data: result.items, meta: result.meta };
         }

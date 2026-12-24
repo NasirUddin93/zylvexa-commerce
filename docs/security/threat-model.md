@@ -1,4 +1,4 @@
-# Threat model (Phases 0–6)
+# Threat model (Phases 0–6 and reports)
 
 | Threat                                  | Mitigation                                                                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -20,5 +20,6 @@
 | Theft of merchant or courier keys       | AES-256-GCM, bound to the tenant; never returned by the API or logged                                                          |
 | Booking a parcel twice                  | Saved before it is booked, one open parcel per order, never booked again automatically                                         |
 | Restocking goods that never came back   | Only on inspection by staff with `orders.manage`; never more than was ordered; audit log                                       |
+| Formulas in downloaded reports          | Text that starts like a formula is disarmed in CSV files, because customers choose their own names                             |
 | Secrets leakage                         | Zod-validated env, production refuses placeholder secrets, logs redact auth headers/cookies/passwords                          |
 | Audit tampering                         | `audit_logs` append-only trigger                                                                                               |

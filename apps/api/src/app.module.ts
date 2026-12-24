@@ -30,6 +30,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PosModule } from './modules/pos/pos.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { ReturnsModule } from './modules/returns/returns.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
@@ -83,6 +84,7 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
     PaymentsModule,
     ShipmentsModule,
     ReturnsModule,
+    ReportsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

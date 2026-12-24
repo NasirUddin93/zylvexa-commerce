@@ -56,10 +56,12 @@ describe('Paging (e2e)', () => {
         tenantId,
         warehouseId,
         variantId: variants[i].id,
+        onHand: 1,
         updatedAt,
       })),
     });
     expected.set('/inventory/balances', ids(variants));
+    expected.set('/reports/stock-value/products', expected.get('/inventory/balances')!);
     const movements = await db.inventoryMovement.createManyAndReturn({
       data: times.map((createdAt) => ({
         tenantId,
@@ -242,6 +244,7 @@ describe('Paging (e2e)', () => {
   it.each([
     ['/products'],
     ['/inventory/balances', '', 'variantId'],
+    ['/reports/stock-value/products', '', 'variantId'],
     ['/inventory/movements'],
     ['/inventory/adjustments'],
     ['/inventory/transfers'],
