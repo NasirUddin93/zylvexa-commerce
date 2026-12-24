@@ -15,6 +15,7 @@ import {
   Input,
   LoadingState,
   Select,
+  Textarea,
 } from '@zylvexa/ui';
 import { useState } from 'react';
 import { useSingleFlight } from '@/hooks/use-single-flight';
@@ -70,6 +71,12 @@ function SettingsForm({
     acceptsOrders: settings.acceptsOrders,
     warehouseId: settings.warehouseId ?? '',
     deliveryFee: roundMoney(settings.deliveryFee, currency),
+    returnDays: String(settings.returnDays),
+    zones: settings.deliveryZones.map((z) => ({
+      name: z.name,
+      fee: roundMoney(z.fee, currency),
+      areas: z.areas.join(', '),
+    })),
   });
   const save = useMutation({
     mutationFn: (body: Omit<OnlineStoreSettingsDto, 'currency'>) =>
@@ -81,6 +88,17 @@ function SettingsForm({
     setForm({ ...form, ...values });
   };
   const deliveryFee = parseMoney(form.deliveryFee, currency);
+  const zones = form.zones.map((z) => ({
+    name: z.name.trim(),
+    fee: parseMoney(z.fee, currency),
+    areas: z.areas
+      .split(/[,\n]/)
+      .map((area) => area.trim())
+      .filter(Boolean),
+  }));
+  const zonesOk = zones.every((z) => z.name && z.fee && z.areas.length);
+  const changeZone = (index: number, values: Partial<(typeof form.zones)[number]>) =>
+    change({ zones: form.zones.map((z, i) => (i === index ? { ...z, ...values } : z)) });
   const supplier = warehouses.find((w) => w.id === form.warehouseId);
 
   return (
@@ -88,7 +106,14 @@ function SettingsForm({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (deliveryFee) submit({ ...form, deliveryFee });
+        if (!deliveryFee || !zonesOk) return;
+        submit({
+          acceptsOrders: form.acceptsOrders,
+          warehouseId: form.warehouseId,
+          deliveryFee,
+          returnDays: Number(form.returnDays),
+          deliveryZones: zones.map((z) => ({ ...z, fee: z.fee! })),
+        });
       }}
     >
       {save.error ? <ErrorState message={errorMessage(save.error)} /> : null}
@@ -126,7 +151,11 @@ function SettingsForm({
         </Select>
       </Field>
       <Field
-        label={`Delivery fee per order (${currency})`}
+        label={
+          form.zones.length
+            ? `Delivery fee everywhere else (${currency})`
+            : `Delivery fee per order (${currency})`
+        }
         htmlFor="deliveryFee"
         error={form.deliveryFee && !deliveryFee ? AMOUNT_HINT : undefined}
       >
@@ -138,10 +167,84 @@ function SettingsForm({
           onChange={(e) => change({ deliveryFee: e.target.value })}
         />
       </Field>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium text-slate-700">Delivery zones</legend>
+        <p className="text-xs text-slate-500">
+          Places with their own fee. The city in the customer’s address decides, then the district.
+        </p>
+        {form.zones.map((zone, i) => (
+          <div key={i} className="space-y-3 rounded-md border border-slate-200 p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Zone" htmlFor={`zoneName${i}`}>
+                <Input
+                  id={`zoneName${i}`}
+                  required
+                  maxLength={60}
+                  placeholder="Inside Dhaka"
+                  value={zone.name}
+                  onChange={(e) => changeZone(i, { name: e.target.value })}
+                />
+              </Field>
+              <Field
+                label={`Fee (${currency})`}
+                htmlFor={`zoneFee${i}`}
+                error={zone.fee && !zones[i].fee ? AMOUNT_HINT : undefined}
+              >
+                <Input
+                  id={`zoneFee${i}`}
+                  inputMode="decimal"
+                  required
+                  value={zone.fee}
+                  onChange={(e) => changeZone(i, { fee: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Cities or districts, separated by commas" htmlFor={`zoneAreas${i}`}>
+              <Textarea
+                id={`zoneAreas${i}`}
+                required
+                placeholder="Dhaka, Dhaka City"
+                value={zone.areas}
+                onChange={(e) => changeZone(i, { areas: e.target.value })}
+              />
+            </Field>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => change({ zones: form.zones.filter((_, n) => n !== i) })}
+            >
+              Remove zone
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => change({ zones: [...form.zones, { name: '', fee: '', areas: '' }] })}
+        >
+          Add zone
+        </Button>
+      </fieldset>
+      <Field label="Days in which customers can ask for a return" htmlFor="returnDays">
+        <Input
+          id="returnDays"
+          type="number"
+          min={0}
+          max={365}
+          required
+          value={form.returnDays}
+          onChange={(e) => change({ returnDays: e.target.value })}
+        />
+      </Field>
+      <p className="text-xs text-slate-500">
+        Counted from the delivery. With 0, only you can create returns.
+      </p>
       <p className="text-xs text-slate-500">
         Changes apply to new orders. The store may take a minute to show them.
       </p>
-      <Button type="submit" disabled={save.isPending || !deliveryFee}>
+      <Button type="submit" disabled={save.isPending || !deliveryFee || !zonesOk}>
         {save.isSuccess ? 'Saved' : 'Save changes'}
       </Button>
     </form>

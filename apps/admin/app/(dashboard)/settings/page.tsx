@@ -17,6 +17,8 @@ import {
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { OnlineStoreSettings } from '@/features/settings/online-store';
+import { CourierAccountSettings } from '@/features/settings/courier-account';
+import { PaymentAccountSettings } from '@/features/settings/payment-account';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
 
@@ -87,7 +89,13 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
-      {can(PERMISSIONS.TENANT_MANAGE) ? <OnlineStoreSettings /> : null}
+      {can(PERMISSIONS.TENANT_MANAGE) ? (
+        <>
+          <OnlineStoreSettings />
+          <PaymentAccountSettings />
+          <CourierAccountSettings />
+        </>
+      ) : null}
     </>
   );
 }

@@ -1,25 +1,13 @@
 'use client';
 
-import { ORDER_PAYMENT_STATUSES, type OrderDto, type OrderStatus } from '@zylvexa/contracts';
-import { formatMoney } from '@zylvexa/shared-utils';
-import { Select } from '@zylvexa/ui';
+import { ORDER_PAYMENT_STATUSES, ORDER_STATUSES, type OrderDto } from '@zylvexa/contracts';
+import { compareDecimal, formatMoney } from '@zylvexa/shared-utils';
+import { Badge, Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { type Column, DocumentList } from '@/components/document-list';
 import { formatDateTime, humanize } from '@/lib/format';
 import { OrderStatusBadge, orderStatusLabel, PaymentStatusBadge } from './shared';
-
-/** Statuses an order can have today. Returns arrive with refunds in Phase 6. */
-const FILTERS: OrderStatus[] = [
-  'PENDING',
-  'CONFIRMED',
-  'PROCESSING',
-  'READY_TO_SHIP',
-  'SHIPPED',
-  'DELIVERED',
-  'FAILED',
-  'CANCELLED',
-];
 
 /** Online orders, newest first; `customerId` limits them to one customer. */
 export function OrderList({ customerId = '' }: { customerId?: string }) {
@@ -56,7 +44,7 @@ export function OrderList({ customerId = '' }: { customerId?: string }) {
             onChange={(e) => (setStatus(e.target.value), resetPage())}
           >
             <option value="">Any status</option>
-            {FILTERS.map((s) => (
+            {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {orderStatusLabel(s)}
               </option>
@@ -68,7 +56,7 @@ export function OrderList({ customerId = '' }: { customerId?: string }) {
             value={paymentStatus}
             onChange={(e) => (setPaymentStatus(e.target.value), resetPage())}
           >
-            <option value="">Paid and unpaid</option>
+            <option value="">Any payment</option>
             {ORDER_PAYMENT_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {humanize(s)}
@@ -96,8 +84,32 @@ export function OrderList({ customerId = '' }: { customerId?: string }) {
           right: true,
           cell: (o) => o.items.reduce((count, i) => count + i.quantity, 0),
         },
-        { header: 'Status', cell: (o) => <OrderStatusBadge status={o.status} /> },
-        { header: 'Payment', cell: (o) => <PaymentStatusBadge status={o.paymentStatus} /> },
+        {
+          header: 'Status',
+          cell: (o) => (
+            <span className="flex flex-wrap gap-1">
+              <OrderStatusBadge status={o.status} />
+              {o.returns.some((r) => r.status === 'REQUESTED') ? (
+                <Badge variant="warning">Return asked</Badge>
+              ) : null}
+              {o.shipments.some((s) => s.needsCheck) ? (
+                <Badge variant="danger">Check parcel</Badge>
+              ) : null}
+            </span>
+          ),
+        },
+        {
+          header: 'Payment',
+          cell: (o) => (
+            <span className="flex flex-wrap gap-1">
+              <PaymentStatusBadge status={o.paymentStatus} />
+              {compareDecimal(o.refundDue, '0') > 0 ? (
+                <Badge variant="danger">Refund due</Badge>
+              ) : null}
+              {o.payments.some((p) => p.isTest) ? <Badge variant="warning">Test</Badge> : null}
+            </span>
+          ),
+        },
         { header: 'Total', right: true, cell: (o) => formatMoney(o.total, o.currency) },
       ]}
     />

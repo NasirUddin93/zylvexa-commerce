@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useIdempotentPost } from '@/hooks/use-idempotent-post';
 import { useCan } from '@/hooks/use-me';
 import { ApiClientError, errorMessage } from '@/lib/api-client';
+import { formatDateTime } from '@/lib/format';
 import { refreshOrders } from './shared';
 
 interface Step {
@@ -23,7 +24,8 @@ const CANCEL: Step = {
   kind: 'cancel',
   label: 'Cancel order',
   variant: 'destructive',
-  confirm: 'The reserved stock will become available again. This cannot be undone.',
+  confirm:
+    'The reserved stock will become available again. Money that the customer has paid is not sent back by itself. This cannot be undone.',
 };
 
 /** What staff can do next. The API checks the status again. */
@@ -53,7 +55,7 @@ const STEPS: Partial<Record<OrderStatus, Step[]>> = {
       label: 'Delivery failed',
       variant: 'destructive',
       confirm:
-        'The products do not go back into stock by themselves. When the parcel returns, check it and add the products with a stock adjustment. This cannot be undone.',
+        'The products do not go back into stock by themselves. When the parcel is back, record it as a return on this page. This cannot be undone.',
     },
   ],
 };
@@ -91,8 +93,14 @@ export function OrderActions({ order }: { order: OrderDto }) {
   };
   if (!canManage) return null;
 
-  const steps = [...(STEPS[order.status] ?? [])];
-  if (order.status === 'DELIVERED' && order.paymentStatus === 'UNPAID') {
+  // An online order moves on only while its money is here: until then it can only be cancelled.
+  const waits =
+    order.paymentMethod === 'ONLINE' &&
+    order.status !== 'SHIPPED' &&
+    (order.paymentStatus === 'UNPAID' || order.paymentStatus === 'REFUNDED');
+  const steps = (STEPS[order.status] ?? []).filter((s) => !waits || s.kind === 'cancel');
+  const arrived = ['DELIVERED', 'PARTIALLY_RETURNED', 'RETURNED'].includes(order.status);
+  if (arrived && order.paymentStatus === 'UNPAID') {
     steps.push({
       kind: 'payment',
       label: 'Record payment',
@@ -115,6 +123,16 @@ export function OrderActions({ order }: { order: OrderDto }) {
 
   return (
     <div className="mb-6 space-y-3 empty:hidden">
+      {waits && order.status === 'PENDING' && order.paymentStatus === 'UNPAID' ? (
+        <p className="text-sm text-slate-600">
+          Waiting for the customer to pay online. The order is confirmed by itself once the money
+          arrives
+          {order.paymentDueAt
+            ? `, and cancelled if it is not paid by ${formatDateTime(order.paymentDueAt)}`
+            : ''}
+          .
+        </p>
+      ) : null}
       {error ? <ErrorState message={orderError(error)} /> : null}
       {current ? (
         <Card>

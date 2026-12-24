@@ -22,6 +22,9 @@ import { useParams } from 'next/navigation';
 import { Detail } from '@/components/detail';
 import { PageHeader } from '@/components/page-header';
 import { OrderActions } from '@/features/orders/order-actions';
+import { OrderPayments } from '@/features/orders/order-payments';
+import { OrderReturns } from '@/features/orders/order-returns';
+import { OrderShipments } from '@/features/orders/order-shipments';
 import { OrderStatusBadge, orderStatusLabel, PaymentStatusBadge } from '@/features/orders/shared';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
@@ -66,6 +69,7 @@ export default function OrderPage() {
       </Link>
       <PageHeader title={order.number} description={`Ships from ${order.warehouseName}`} />
       <OrderActions order={order} />
+      <OrderShipments order={order} />
 
       <Card className="mb-6">
         <CardContent className="pt-5">
@@ -143,36 +147,17 @@ export default function OrderPage() {
           ))}
           <dt className="font-semibold">Total</dt>
           <dd className="font-semibold">{money(order.total)}</dd>
+          {compareDecimal(order.refundedTotal, '0') > 0 ? (
+            <>
+              <dt className="text-slate-500">Refunded</dt>
+              <dd>-{money(order.refundedTotal)}</dd>
+            </>
+          ) : null}
         </dl>
       </Card>
 
-      {order.payments.length ? (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Payments</CardTitle>
-          </CardHeader>
-          <Table>
-            <THead>
-              <TR>
-                <TH>When</TH>
-                <TH>Method</TH>
-                <TH>Reference</TH>
-                <TH className="text-right">Amount</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {order.payments.map((p) => (
-                <TR key={p.id}>
-                  <TD className="whitespace-nowrap">{formatDateTime(p.createdAt)}</TD>
-                  <TD>{humanize(p.method)}</TD>
-                  <TD className="break-words">{p.reference ?? '—'}</TD>
-                  <TD className="whitespace-nowrap text-right tabular-nums">{money(p.amount)}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </Card>
-      ) : null}
+      <OrderReturns order={order} />
+      <OrderPayments order={order} />
 
       <Card>
         <CardHeader>
@@ -192,7 +177,7 @@ export default function OrderPage() {
               <TR key={h.toStatus}>
                 <TD className="whitespace-nowrap">{formatDateTime(h.createdAt)}</TD>
                 <TD>{orderStatusLabel(h.toStatus)}</TD>
-                <TD>{h.changedById ? 'Staff' : 'Customer'}</TD>
+                <TD>{h.changedById ? 'Staff' : h.isAutomatic ? 'Automatic' : 'Customer'}</TD>
                 <TD className="break-words">{h.note ?? '—'}</TD>
               </TR>
             ))}
