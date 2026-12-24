@@ -5,7 +5,7 @@ import { PERMISSIONS, type PermissionKey } from '@zylvexa/contracts';
 import { Badge, Button, cn, LoadingState, Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useMe } from '@/hooks/use-me';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
@@ -51,6 +51,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { tenantId, setTenantId, clear } = useAuthStore();
   const { data: me, isLoading } = useMe();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (isLoading || !me) return;
@@ -74,6 +75,35 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     router.replace('/login');
   };
 
+  const nav = (
+    <nav aria-label="Main" className="space-y-0.5 p-3">
+      {visible.map((item) =>
+        item.href ? (
+          <Link
+            key={item.label}
+            href={item.href}
+            aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+            className={cn(
+              'block rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100',
+              pathname.startsWith(item.href) && 'bg-slate-900 text-white hover:bg-slate-900',
+            )}
+          >
+            {item.label}
+          </Link>
+        ) : (
+          <span
+            key={item.label}
+            className="flex items-center justify-between px-3 py-1.5 text-sm text-slate-400"
+            aria-disabled="true"
+          >
+            {item.label}
+            <Badge className="text-[10px]">Phase {item.phase}</Badge>
+          </span>
+        ),
+      )}
+    </nav>
+  );
+
   return (
     <div className="flex min-h-screen print:block print:min-h-0">
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block print:hidden">
@@ -81,39 +111,25 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <p className="text-sm font-bold">Zylvexa Commerce</p>
           <p className="truncate text-xs text-slate-500">{me.activeTenant.name}</p>
         </div>
-        <nav aria-label="Main" className="space-y-0.5 p-3">
-          {visible.map((item) =>
-            item.href ? (
-              <Link
-                key={item.label}
-                href={item.href}
-                aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
-                className={cn(
-                  'block rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100',
-                  pathname.startsWith(item.href) && 'bg-slate-900 text-white hover:bg-slate-900',
-                )}
-              >
-                {item.label}
-              </Link>
-            ) : (
-              <span
-                key={item.label}
-                className="flex items-center justify-between px-3 py-1.5 text-sm text-slate-400"
-                aria-disabled="true"
-              >
-                {item.label}
-                <Badge className="text-[10px]">Phase {item.phase}</Badge>
-              </span>
-            ),
-          )}
-        </nav>
+        {nav}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3 print:hidden">
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-slate-500">Business</span>
+        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6 print:hidden">
+          <Button
+            size="sm"
+            variant="outline"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            Menu
+          </Button>
+          <label className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="hidden text-slate-500 sm:inline">Business</span>
             <Select
-              className="w-56"
+              aria-label="Business"
+              className="w-full sm:w-56"
               value={tenantId ?? ''}
               onChange={(e) => {
                 if (e.target.value === '__new') return router.push('/select-business');
@@ -129,15 +145,29 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <option value="__new">+ Create or switch…</option>
             </Select>
           </label>
-          <div className="flex items-center gap-3 text-sm">
-            {!me.user.emailVerified ? <Badge variant="warning">Email not verified</Badge> : null}
+          <div className="flex shrink-0 items-center gap-3 text-sm">
+            {!me.user.emailVerified ? (
+              <Badge variant="warning" className="hidden sm:inline-flex">
+                Email not verified
+              </Badge>
+            ) : null}
             <span className="hidden text-slate-600 sm:inline">{me.user.name}</span>
             <Button size="sm" variant="outline" onClick={logout}>
               Log out
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-6 print:p-0">{children}</main>
+        {menuOpen ? (
+          <div
+            id="mobile-menu"
+            className="border-b border-slate-200 bg-white md:hidden print:hidden"
+            // Also closes when the link leads to the page that is already open.
+            onClick={(e) => (e.target as Element).closest('a') && setMenuOpen(false)}
+          >
+            {nav}
+          </div>
+        ) : null}
+        <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
       </div>
     </div>
   );
