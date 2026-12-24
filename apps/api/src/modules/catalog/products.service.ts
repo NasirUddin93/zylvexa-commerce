@@ -32,8 +32,9 @@ export class ProductsService {
     const { page, pageSize, skip, take } = q.pagination;
     const sort = q.sortOrder ?? 'desc';
     const search = q.search?.trim();
+    const { tenantId } = ctx;
     const where: Prisma.ProductWhereInput = {
-      tenantId: ctx.tenantId,
+      tenantId,
       status: q.status ?? { not: 'ARCHIVED' },
       categoryId: q.categoryId,
       brandId: q.brandId,
@@ -41,8 +42,9 @@ export class ProductsService {
         ? {
             OR: [
               { name: { contains: search, mode: 'insensitive' } },
-              { variants: { some: { sku: { contains: search, mode: 'insensitive' } } } },
-              { variants: { some: { barcode: search } } },
+              // Without the tenant here too, PostgreSQL reads the variants of all businesses.
+              { variants: { some: { tenantId, sku: { contains: search.toUpperCase() } } } },
+              { variants: { some: { tenantId, barcode: search } } },
             ],
           }
         : {}),

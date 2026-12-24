@@ -19,6 +19,7 @@
     "test": "pnpm --filter @zylvexa/api test",
     "test:e2e": "pnpm --filter @zylvexa/api test:e2e",
     "test:browser": "pnpm build:packages && pnpm --filter @zylvexa/e2e build:apps && pnpm --filter @zylvexa/e2e test",
+    "test:load": "pnpm build:packages && pnpm --filter @zylvexa/api test:load",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @zylvexa/api prisma:migrate",

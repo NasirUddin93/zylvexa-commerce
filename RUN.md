@@ -155,3 +155,11 @@ pnpm infra:down
 | "port already in use"                      | আগের `pnpm dev` অন্য terminal-এ চালু আছে, সেটা `Ctrl + C` দিয়ে বন্ধ করুন             |
 | "Pay online" দেখায় না                      | Settings → Online payments চালু আছে কিনা দেখুন, তারপর এক মিনিট পর page refresh দিন |
 | Email আসে না                               | `pnpm dev:worker` চালু আছে কিনা দেখুন                                              |
+
+---
+
+Admin Pannel:
+demo-owner@zylvexa.test
+DemoOwner#2026
+demo-shop
+---------------------------------------------------

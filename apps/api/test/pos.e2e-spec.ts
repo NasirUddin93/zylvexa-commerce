@@ -143,7 +143,14 @@ describe('POS (e2e)', () => {
     });
     expect(await find({ code: 'scan-1' })).toHaveLength(1);
     expect(await find({ code: '890123' })).toHaveLength(0);
+    // Not a placeholder for any character, which would also find SCAN-1.
+    expect(await find({ code: 'SCAN_1' })).toHaveLength(0);
     expect(await find({ search: 'miniket' })).toHaveLength(1);
+    expect(await find({ search: 'can-1' })).toHaveLength(1);
+    for (const search of ['can-1', '8901234567890', 'miniket rice']) {
+      const listed = await get('/products', { search }).expect(200);
+      expect(listed.body.data.map((p: { name: string }) => p.name)).toEqual(['Miniket Rice']);
+    }
     expect(await find({ variantIds: variantId })).toEqual([scanned]);
     expect(await find({ variantIds: randomUUID() })).toHaveLength(0);
     await get(
