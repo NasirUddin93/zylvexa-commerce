@@ -91,6 +91,17 @@ export interface RoleDto {
   permissions: PermissionKey[];
 }
 
+/** A web address of the business's own for its online store. */
+export interface TenantDomainDto {
+  id: string;
+  domain: string;
+  /** Proves ownership in a DNS record; not a secret. */
+  verificationToken: string | null;
+  /** The store opens at this address only once it is verified. */
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
 export interface BranchDto {
   id: string;
   name: string;
@@ -108,6 +119,13 @@ export interface WarehouseDto {
   code: string;
   isActive: boolean;
   createdAt: string;
+}
+
+/** A shelf or other place inside a warehouse. */
+export interface WarehouseLocationDto {
+  id: string;
+  code: string;
+  description: string | null;
 }
 
 export interface CategoryDto {
@@ -194,11 +212,29 @@ export interface StockTransferDto {
   id: string;
   number: string;
   sourceWarehouseId: string;
+  sourceWarehouseName: string;
   destinationWarehouseId: string;
+  destinationWarehouseName: string;
   status: TransferStatus;
   note: string | null;
-  items: { variantId: string; quantity: number; receivedQuantity: number }[];
+  items: {
+    variantId: string;
+    sku: string;
+    productName: string;
+    variantName: string;
+    quantity: number;
+    receivedQuantity: number;
+  }[];
   createdAt: string;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+}
+
+/** A warehouse that goods can be sent to, also one in a branch the member cannot open. */
+export interface TransferDestinationDto {
+  id: string;
+  name: string;
 }
 
 export interface StockReservationDto {

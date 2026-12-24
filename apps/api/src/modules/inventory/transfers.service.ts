@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type StockTransfer, type StockTransferItem } from '@prisma/client';
-import { type StockTransferDto } from '@zylvexa/contracts';
+import { type Prisma, type StockTransfer, type StockTransferItem } from '@prisma/client';
+import { type StockTransferDto, type TransferDestinationDto } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated } from '../../common/http/paginated';
@@ -17,23 +17,6 @@ import { StockLedgerService } from './stock-ledger.service';
 import { assertTransition, statusAfterReceipt } from './transfer-state';
 
 type TransferWithItems = StockTransfer & { items: StockTransferItem[] };
-
-function toDto(t: TransferWithItems): StockTransferDto {
-  return {
-    id: t.id,
-    number: t.number,
-    sourceWarehouseId: t.sourceWarehouseId,
-    destinationWarehouseId: t.destinationWarehouseId,
-    status: t.status,
-    note: t.note,
-    items: t.items.map((i) => ({
-      variantId: i.variantId,
-      quantity: i.quantity,
-      receivedQuantity: i.receivedQuantity,
-    })),
-    createdAt: t.createdAt.toISOString(),
-  };
-}
 
 /**
  * Warehouse-to-warehouse transfers: DRAFT → IN_TRANSIT (source deducted) →
@@ -88,7 +71,7 @@ export class TransfersService {
         },
         tx,
       );
-      return toDto(dto.dispatch ? await this.doDispatch(tx, ctx, transfer) : transfer);
+      return this.toDto(tx, dto.dispatch ? await this.doDispatch(tx, ctx, transfer) : transfer);
     });
   }
 
@@ -96,7 +79,7 @@ export class TransfersService {
     return this.prisma.transaction(async (tx) => {
       const transfer = await this.lockTransfer(tx, ctx, id);
       await this.access.warehouse(ctx, transfer.sourceWarehouseId, tx);
-      return toDto(await this.doDispatch(tx, ctx, transfer));
+      return this.toDto(tx, await this.doDispatch(tx, ctx, transfer));
     });
   }
 
@@ -165,7 +148,7 @@ export class TransfersService {
         },
         tx,
       );
-      return toDto(updated);
+      return this.toDto(tx, updated);
     });
   }
 
@@ -213,7 +196,7 @@ export class TransfersService {
         },
         tx,
       );
-      return toDto(updated);
+      return this.toDto(tx, updated);
     });
   }
 
@@ -224,15 +207,17 @@ export class TransfersService {
     });
     if (!transfer) throw AppException.notFound('Transfer');
     await this.assertVisible(ctx, transfer);
-    return toDto(transfer);
+    return this.toDto(this.prisma, transfer);
   }
 
   async list(ctx: TenantContext, q: ListTransfersDto): Promise<Paginated<StockTransferDto>> {
     const { page, pageSize, skip, take } = q.pagination;
     const accessible = await this.access.accessibleWarehouseIds(ctx);
-    const where = {
+    const search = q.search?.trim();
+    const where: Prisma.StockTransferWhereInput = {
       tenantId: ctx.tenantId,
       status: q.status,
+      number: search ? { contains: search, mode: 'insensitive' } : undefined,
       ...(accessible
         ? {
             OR: [
@@ -252,7 +237,71 @@ export class TransfersService {
       }),
       this.prisma.stockTransfer.count({ where }),
     ]);
-    return new Paginated(rows.map(toDto), page, pageSize, total);
+    return new Paginated(await this.toDtos(this.prisma, rows), page, pageSize, total);
+  }
+
+  /** Goods may go to any active warehouse of the business, so these are not limited to branches. */
+  destinations(ctx: TenantContext): Promise<TransferDestinationDto[]> {
+    return this.prisma.warehouse.findMany({
+      where: { tenantId: ctx.tenantId, isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  private async toDto(
+    client: Tx | PrismaService,
+    transfer: TransferWithItems,
+  ): Promise<StockTransferDto> {
+    return (await this.toDtos(client, [transfer]))[0];
+  }
+
+  /** Adds the names. The other warehouse may be in a branch the member cannot open. */
+  private async toDtos(
+    client: Tx | PrismaService,
+    transfers: TransferWithItems[],
+  ): Promise<StockTransferDto[]> {
+    if (!transfers.length) return [];
+    const { tenantId } = transfers[0];
+    const unique = (ids: string[]) => ({ in: [...new Set(ids)] });
+    const warehouses = await client.warehouse.findMany({
+      where: {
+        tenantId,
+        id: unique(transfers.flatMap((t) => [t.sourceWarehouseId, t.destinationWarehouseId])),
+      },
+      select: { id: true, name: true },
+    });
+    const variants = await client.productVariant.findMany({
+      where: {
+        tenantId,
+        id: unique(transfers.flatMap((t) => t.items.map((i) => i.variantId))),
+      },
+      select: { id: true, sku: true, name: true, product: { select: { name: true } } },
+    });
+    const warehouseName = new Map(warehouses.map((w) => [w.id, w.name]));
+    const variant = new Map(variants.map((v) => [v.id, v]));
+    return transfers.map((t) => ({
+      id: t.id,
+      number: t.number,
+      sourceWarehouseId: t.sourceWarehouseId,
+      sourceWarehouseName: warehouseName.get(t.sourceWarehouseId) ?? '',
+      destinationWarehouseId: t.destinationWarehouseId,
+      destinationWarehouseName: warehouseName.get(t.destinationWarehouseId) ?? '',
+      status: t.status,
+      note: t.note,
+      items: t.items.map((i) => ({
+        variantId: i.variantId,
+        sku: variant.get(i.variantId)?.sku ?? '',
+        productName: variant.get(i.variantId)?.product.name ?? '',
+        variantName: variant.get(i.variantId)?.name ?? '',
+        quantity: i.quantity,
+        receivedQuantity: i.receivedQuantity,
+      })),
+      createdAt: t.createdAt.toISOString(),
+      dispatchedAt: t.dispatchedAt?.toISOString() ?? null,
+      completedAt: t.completedAt?.toISOString() ?? null,
+      cancelledAt: t.cancelledAt?.toISOString() ?? null,
+    }));
   }
 
   private async doDispatch(

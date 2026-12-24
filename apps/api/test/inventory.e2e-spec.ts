@@ -5,6 +5,7 @@ import {
   createProduct,
   createTenant,
   createTestApp,
+  hire,
   key,
   register,
   type Session,
@@ -199,6 +200,78 @@ describe('Inventory ledger (e2e)', () => {
 
     await expectLedgerConsistent(tenant.warehouseId, variantId);
     await expectLedgerConsistent(destWarehouseId, variantId);
+  });
+
+  it('names the goods and warehouses, also for staff of one of the two branches', async () => {
+    const { variantId } = await createProduct(t, owner, tenant.tenantId, 'TRF-2');
+    await adjust(t, owner, tenant.tenantId, tenant.warehouseId, variantId, 5).expect(201);
+    const branch = await t
+      .http()
+      .post('/api/v1/branches')
+      .set(auth(owner, tenant.tenantId))
+      .send({ name: 'Far branch', code: 'FAR' })
+      .expect(201);
+    const far = await t
+      .http()
+      .post('/api/v1/warehouses')
+      .set(auth(owner, tenant.tenantId))
+      .send({ branchId: branch.body.data.id, name: 'Far store', code: 'FAR-WH' })
+      .expect(201);
+    const farId: string = far.body.data.id;
+    const local = await hire(t, owner, tenant.tenantId, 'Inventory Manager', [tenant.branchId]);
+
+    const destinations = await t
+      .http()
+      .get('/api/v1/inventory/transfers/destinations')
+      .set(auth(local, tenant.tenantId))
+      .expect(200);
+    expect(destinations.body.data).toContainEqual({ id: farId, name: 'Far store' });
+
+    const created = await t
+      .http()
+      .post('/api/v1/inventory/transfers')
+      .set(auth(local, tenant.tenantId))
+      .set('idempotency-key', key())
+      .send({
+        sourceWarehouseId: tenant.warehouseId,
+        destinationWarehouseId: farId,
+        items: [{ variantId, quantity: 2 }],
+      })
+      .expect(201);
+    const { id, number } = created.body.data;
+
+    const found = await t
+      .http()
+      .get('/api/v1/inventory/transfers')
+      .query({ search: number.toLowerCase() })
+      .set(auth(local, tenant.tenantId))
+      .expect(200);
+    expect(found.body.data).toHaveLength(1);
+    expect(found.body.data[0]).toMatchObject({
+      id,
+      status: 'DRAFT',
+      destinationWarehouseName: 'Far store',
+      dispatchedAt: null,
+      items: [{ sku: 'TRF-2', productName: 'Product TRF-2', variantName: 'Default' }],
+    });
+
+    const steps = (step: string, body: object) =>
+      t
+        .http()
+        .post(`/api/v1/inventory/transfers/${id}/${step}`)
+        .set(auth(local, tenant.tenantId))
+        .set('idempotency-key', key())
+        .send(body);
+    await steps('dispatch', {}).expect(200);
+    // Only staff of the receiving branch can say what arrived there.
+    await steps('receive', { items: [{ variantId, quantity: 2 }] }).expect(403);
+
+    const cashier = await hire(t, owner, tenant.tenantId, 'Cashier', [tenant.branchId]);
+    await t
+      .http()
+      .get('/api/v1/inventory/transfers/destinations')
+      .set(auth(cashier, tenant.tenantId))
+      .expect(403);
   });
 
   it('reserves, releases, consumes and expires stock', async () => {

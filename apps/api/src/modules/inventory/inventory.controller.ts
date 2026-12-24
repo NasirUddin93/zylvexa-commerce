@@ -75,6 +75,12 @@ export class InventoryController {
     return this.transfers.list(ctx, q);
   }
 
+  @Get('transfers/destinations')
+  @RequirePermissions(PERMISSIONS.INVENTORY_TRANSFER)
+  transferDestinations(@CurrentTenant() ctx: TenantContext) {
+    return this.transfers.destinations(ctx);
+  }
+
   @Get('transfers/:id')
   @RequirePermissions(PERMISSIONS.INVENTORY_READ)
   getTransfer(@CurrentTenant() ctx: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
