@@ -53,11 +53,8 @@ interface RequestOptions {
   tenantScoped?: boolean;
 }
 
-async function send<T>(
-  path: string,
-  opts: RequestOptions,
-  retry = true,
-): Promise<ApiSuccess<T, PaginationMeta | null>> {
+/** Sends the request, once more with a new access token if the old one has expired. */
+async function request(path: string, opts: RequestOptions, retry: boolean): Promise<Response> {
   const { accessToken, tenantId } = useAuthStore.getState();
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(opts.query ?? {}))
@@ -80,19 +77,43 @@ async function send<T>(
   }
 
   if (res.status === 401 && retry && !path.startsWith('/auth/')) {
-    if (await refreshAccessToken()) return send<T>(path, opts, false);
+    if (await refreshAccessToken()) return request(path, opts, false);
   }
+  return res;
+}
+
+async function send<T>(
+  path: string,
+  opts: RequestOptions,
+  retry = true,
+): Promise<ApiSuccess<T, PaginationMeta | null>> {
+  const res = await request(path, opts, retry);
   const body = (await res.json().catch(() => null)) as ApiSuccess<T> | ApiError | null;
-  if (!res.ok || !body || !body.success) {
-    const err = body && !body.success ? body : null;
-    throw new ApiClientError(
-      res.status,
-      err?.error.code ?? 'INTERNAL_ERROR',
-      err?.message ?? 'Unexpected error',
-      err?.error.details ?? [],
-    );
-  }
+  if (!res.ok || !body || !body.success) throw toError(res.status, body);
   return body;
+}
+
+function toError(status: number, body: ApiSuccess<unknown> | ApiError | null): ApiClientError {
+  const err = body && !body.success ? body : null;
+  return new ApiClientError(
+    status,
+    err?.error.code ?? 'INTERNAL_ERROR',
+    err?.message ?? 'Unexpected error',
+    err?.error.details ?? [],
+  );
+}
+
+/** Saves a file from the API under the name the API gives it. */
+async function download(path: string, query?: RequestOptions['query']): Promise<void> {
+  const res = await request(path, { query }, true);
+  if (!res.ok) throw toError(res.status, (await res.json().catch(() => null)) as ApiError | null);
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1];
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name ?? 'download';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const api = {
@@ -112,6 +133,7 @@ export const api = {
   put: async <T>(path: string, body: unknown) =>
     (await send<T>(path, { method: 'PUT', body })).data,
   delete: async <T>(path: string) => (await send<T>(path, { method: 'DELETE' })).data,
+  download,
   /** Auth calls that must not attach a tenant header or auto-refresh. */
   auth: async <T>(path: string, body?: unknown) =>
     (await send<T>(path, { method: 'POST', body: body ?? {}, tenantScoped: false }, false)).data,

@@ -37,7 +37,7 @@ const NAV: NavItem[] = [
   { label: 'Branches', href: '/branches', permission: PERMISSIONS.BRANCHES_READ },
   { label: 'Purchases', href: '/purchases', permission: PERMISSIONS.PURCHASES_READ },
   { label: 'Suppliers', href: '/suppliers', permission: PERMISSIONS.PURCHASES_READ },
-  { label: 'Reports', permission: PERMISSIONS.REPORTS_VIEW, phase: 7 },
+  { label: 'Reports', href: '/reports', permission: PERMISSIONS.REPORTS_VIEW },
   { label: 'Employees', href: '/employees', permission: PERMISSIONS.MEMBERS_READ },
   { label: 'Roles & Permissions', href: '/roles', permission: PERMISSIONS.ROLES_READ },
   { label: 'Audit log', href: '/audit-logs', permission: PERMISSIONS.AUDIT_READ },

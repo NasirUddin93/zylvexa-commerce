@@ -5,7 +5,8 @@ import { compareDecimal, formatMoney } from '@zylvexa/shared-utils';
 import { Badge, Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { type Column, DocumentList } from '@/components/document-list';
+import { type Column } from '@/components/data-table';
+import { DocumentList } from '@/components/document-list';
 import { formatDateTime, humanize } from '@/lib/format';
 import { OrderStatusBadge, orderStatusLabel, PaymentStatusBadge } from './shared';
 

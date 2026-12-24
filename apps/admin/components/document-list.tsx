@@ -1,28 +1,11 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import {
-  Card,
-  EmptyState,
-  ErrorState,
-  Input,
-  LoadingState,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@zylvexa/ui';
+import { Card, EmptyState, ErrorState, Input, LoadingState } from '@zylvexa/ui';
 import { type ReactNode, useState } from 'react';
 import { api, errorMessage } from '@/lib/api-client';
+import { type Column, DataTable } from './data-table';
 import { Pagination } from './pagination';
-
-export interface Column<T> {
-  header: string;
-  cell: (row: T) => ReactNode;
-  right?: boolean;
-}
 
 /** Searchable, paginated list of one kind of document. */
 export function DocumentList<T extends { id: string }>({
@@ -75,31 +58,7 @@ export function DocumentList<T extends { id: string }>({
           <EmptyState title={empty} />
         </div>
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              {columns.map((c) => (
-                <TH key={c.header} className={c.right ? 'text-right' : undefined}>
-                  {c.header}
-                </TH>
-              ))}
-            </TR>
-          </THead>
-          <TBody>
-            {query.data.items.map((row) => (
-              <TR key={row.id}>
-                {columns.map((c) => (
-                  <TD
-                    key={c.header}
-                    className={c.right ? 'whitespace-nowrap text-right tabular-nums' : undefined}
-                  >
-                    {c.cell(row)}
-                  </TD>
-                ))}
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+        <DataTable columns={columns} rows={query.data.items} rowKey={(row) => row.id} />
       )}
       <Pagination meta={query.data?.meta} onPage={setPage} />
     </Card>

@@ -25,8 +25,10 @@ import {
 import { DateRangeFields, useDateRange } from '@/components/date-range';
 import { api, errorMessage } from '@/lib/api-client';
 
-export function PurchaseReport() {
-  const range = useDateRange();
+/** `range` shares the period with other reports. */
+export function PurchaseReport({ range: shared }: { range?: ReturnType<typeof useDateRange> }) {
+  const own = useDateRange();
+  const range = shared ?? own;
   const report = useQuery({
     queryKey: ['purchases', 'report', range.query],
     queryFn: async () => {
