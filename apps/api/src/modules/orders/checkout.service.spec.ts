@@ -47,10 +47,11 @@ function setup(lines: CartLine[], holdError?: Error) {
   const service = new CheckoutService(
     { transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } as never,
     {
-      requireOpen: () => ({ warehouseId: 'w1', deliveryFee: { toFixed: () => '60' } }),
+      requireOpen: () => ({ warehouseId: 'w1', deliveryFee: { toFixed: () => '60' }, zones: [] }),
     } as never,
     { lockLines: () => lines } as never,
     { hold } as never,
+    {} as never,
     {} as never,
     {} as never,
   );

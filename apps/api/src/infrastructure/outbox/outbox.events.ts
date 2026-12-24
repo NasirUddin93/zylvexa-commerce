@@ -9,6 +9,8 @@ export const OUTBOX_ROUTES = {
   'inventory.low_stock': QUEUES.INVENTORY_ALERT,
   'order.placed': QUEUES.EMAIL,
   'order.status_changed': QUEUES.EMAIL,
+  'order.refunded': QUEUES.EMAIL,
+  'order.return_decided': QUEUES.EMAIL,
 } as const satisfies Record<string, QueueName>;
 
 export type OutboxEventType = keyof typeof OUTBOX_ROUTES;

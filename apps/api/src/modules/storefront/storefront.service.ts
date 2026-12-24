@@ -7,6 +7,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { decimalToString } from '../../common/utils/serialize';
 import { PrismaService } from '../../database/prisma.service';
 import { CacheService } from '../../infrastructure/cache/cache.service';
+import { PaymentAccountsService } from '../payments/payment-accounts.service';
 import { OnlineStoreService } from './online-store.service';
 
 const HOST_RE =
@@ -31,6 +32,7 @@ export class StorefrontService {
     private readonly cache: CacheService,
     private readonly config: AppConfigService,
     private readonly onlineStore: OnlineStoreService,
+    private readonly paymentAccounts: PaymentAccountsService,
   ) {}
 
   /**
@@ -61,6 +63,7 @@ export class StorefrontService {
         slug: tenant.slug,
         currency: tenant.currency,
         acceptsOrders: OnlineStoreService.isOpen(await this.onlineStore.find(tenant.id)),
+        onlinePayment: await this.paymentAccounts.publicInfo(tenant.id, tenant.currency),
       };
     });
   }

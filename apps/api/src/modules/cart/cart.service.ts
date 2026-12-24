@@ -5,7 +5,7 @@ import { type CustomerContext } from '../../common/context/customer-context';
 import { AppException } from '../../common/errors/app.exception';
 import { uuidv7 } from '../../common/utils/uuid';
 import { PrismaService, type Tx } from '../../database/prisma.service';
-import { type OnlineStore, OnlineStoreService } from '../storefront/online-store.service';
+import { type OnlineStore, OnlineStoreService, toZones } from '../storefront/online-store.service';
 import { MAX_CART_LINES, type MergeCartDto } from './dto/cart.dto';
 import { orderTotals } from './order-totals';
 
@@ -53,6 +53,7 @@ export class CartService {
     return {
       currency,
       ...totals,
+      deliveryZones: store ? toZones(store) : [],
       items: lines.map(({ unitCost: _cost, trackInventory: _tracked, ...line }) => line),
       canCheckout:
         OnlineStoreService.isOpen(store) && lines.length > 0 && lines.every((l) => !l.issue),

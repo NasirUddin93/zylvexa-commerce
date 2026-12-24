@@ -11,12 +11,9 @@ import { type TenantContext } from '../../common/context/tenant-context';
 import { type PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/errors/app.exception';
 import { Paginated } from '../../common/http/paginated';
-import { decimalToString } from '../../common/utils/serialize';
 import { PrismaService, type Tx } from '../../database/prisma.service';
-import { OutboxService } from '../../infrastructure/outbox/outbox.service';
-import { AuditService } from '../audit-logs/audit.service';
 import { InventoryAccessService } from '../inventory/inventory-access.service';
-import { ONLINE_ORDER_REFERENCE, ReservationsService } from '../inventory/reservations.service';
+import { OnlineStoreService } from '../storefront/online-store.service';
 import {
   type CancelOrderDto,
   type ChangeOrderStatusDto,
@@ -24,7 +21,8 @@ import {
   type RecordOrderPaymentDto,
   type TrackOrderDto,
 } from './dto/order.dto';
-import { assertOrderTransition, canCustomerCancel } from './order-state';
+import { canCustomerCancel } from './order-state';
+import { OrderWorkflowService } from './order-workflow.service';
 import {
   customerOrderInclude,
   orderInclude,
@@ -33,6 +31,9 @@ import {
   toTrackingDto,
 } from './order.mapper';
 import { samePhone } from './phone';
+
+/** Also after a return: couriers hand over the cash later. */
+const DELIVERED_STATUSES: readonly OrderStatus[] = ['DELIVERED', 'PARTIALLY_RETURNED', 'RETURNED'];
 
 /**
  * Orders after checkout. Every change locks the order row first, so status, stock and payment
@@ -43,9 +44,8 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: InventoryAccessService,
-    private readonly reservations: ReservationsService,
-    private readonly outbox: OutboxService,
-    private readonly audit: AuditService,
+    private readonly workflow: OrderWorkflowService,
+    private readonly stores: OnlineStoreService,
   ) {}
 
   // ───────────── Staff ─────────────
@@ -95,48 +95,29 @@ export class OrdersService {
 
   changeStatus(ctx: TenantContext, id: string, dto: ChangeOrderStatusDto): Promise<OrderDto> {
     return this.staffChange(ctx, id, (tx, order) =>
-      this.transition(tx, order, dto.status, ctx.userId, dto.note),
+      this.workflow.transition(tx, order, dto.status, { staffId: ctx.userId }, dto.note),
     );
   }
 
   cancel(ctx: TenantContext, id: string, dto: CancelOrderDto): Promise<OrderDto> {
     return this.staffChange(ctx, id, (tx, order) =>
-      this.transition(tx, order, 'CANCELLED', ctx.userId, dto.reason),
+      this.workflow.transition(tx, order, 'CANCELLED', { staffId: ctx.userId }, dto.reason),
     );
   }
 
   /** Records that the whole amount was collected. It is due on delivery, so not before. */
   recordPayment(ctx: TenantContext, id: string, dto: RecordOrderPaymentDto): Promise<OrderDto> {
     return this.staffChange(ctx, id, async (tx, order) => {
-      if (order.paymentStatus === 'PAID') throw AppException.conflict('The order is already paid');
-      if (order.status !== 'DELIVERED') {
+      if (order.paymentStatus !== 'UNPAID')
+        throw AppException.conflict('The order is already paid');
+      if (!DELIVERED_STATUSES.includes(order.status)) {
         throw AppException.conflict('Payment is collected when the order is delivered');
       }
-      await tx.orderPayment.create({
-        data: {
-          tenantId: ctx.tenantId,
-          orderId: id,
-          method: order.paymentMethod,
-          amount: order.total,
-          reference: dto.reference,
-          receivedById: ctx.userId,
-        },
+      await this.workflow.receive(tx, order, {
+        amount: order.total,
+        reference: dto.reference,
+        receivedById: ctx.userId,
       });
-      await tx.order.update({ where: { id }, data: { paymentStatus: 'PAID' } });
-      await this.audit.record(
-        {
-          action: 'order.payment_recorded',
-          entityType: 'order',
-          entityId: id,
-          metadata: {
-            number: order.number,
-            method: order.paymentMethod,
-            currency: order.currency,
-            amount: decimalToString(order.total),
-          },
-        },
-        tx,
-      );
     });
   }
 
@@ -163,7 +144,13 @@ export class OrdersService {
       }),
       this.prisma.order.count({ where }),
     ]);
-    return new Paginated(rows.map(toCustomerOrderDto), page, pageSize, total);
+    const days = await this.returnDays(tenantId);
+    return new Paginated(
+      rows.map((o) => toCustomerOrderDto(o, days)),
+      page,
+      pageSize,
+      total,
+    );
   }
 
   async getOwn({ tenantId, customerId }: CustomerContext, id: string): Promise<CustomerOrderDto> {
@@ -172,17 +159,17 @@ export class OrdersService {
       include: customerOrderInclude,
     });
     if (!order) throw AppException.notFound('Order');
-    return toCustomerOrderDto(order);
+    return toCustomerOrderDto(order, await this.returnDays(tenantId));
   }
 
   async cancelOwn(customer: CustomerContext, id: string): Promise<CustomerOrderDto> {
     await this.prisma.transaction(async (tx) => {
-      const order = await this.lock(tx, customer.tenantId, id);
+      const order = await this.workflow.lock(tx, customer.tenantId, id);
       if (order.customerId !== customer.customerId) throw AppException.notFound('Order');
-      if (!canCustomerCancel(order.status)) {
+      if (!canCustomerCancel(order)) {
         throw AppException.conflict('This order can no longer be cancelled online');
       }
-      await this.transition(tx, order, 'CANCELLED', null);
+      await this.workflow.transition(tx, order, 'CANCELLED', 'CUSTOMER');
     });
     return this.getOwn(customer, id);
   }
@@ -204,58 +191,21 @@ export class OrdersService {
 
   // ───────────── Shared ─────────────
 
-  private staffChange(
+  private async returnDays(tenantId: string): Promise<number> {
+    return (await this.stores.find(tenantId))?.returnDays ?? 0;
+  }
+
+  /** Runs a change of a locked order for staff who can reach its warehouse. */
+  staffChange(
     ctx: TenantContext,
     id: string,
     change: (tx: Tx, order: Order) => Promise<void>,
   ): Promise<OrderDto> {
     return this.prisma.transaction(async (tx) => {
-      const order = await this.lock(tx, ctx.tenantId, id);
+      const order = await this.workflow.lock(tx, ctx.tenantId, id);
       await this.access.warehouse(ctx, order.warehouseId, tx);
       await change(tx, order);
       return toOrderDto(await tx.order.findUniqueOrThrow({ where: { id }, include: orderInclude }));
     });
-  }
-
-  private async lock(tx: Tx, tenantId: string, id: string): Promise<Order> {
-    const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM orders WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
-    if (locked.length === 0) throw AppException.notFound('Order');
-    return tx.order.findUniqueOrThrow({ where: { id } });
-  }
-
-  /** Moves a locked order on, together with its stock. `staffId` is null for the customer. */
-  private async transition(
-    tx: Tx,
-    order: Order,
-    to: OrderStatus,
-    staffId: string | null,
-    note?: string,
-  ): Promise<void> {
-    const { id, tenantId, number, status: from } = order;
-    assertOrderTransition(from, to);
-    const hold = { tenantId, referenceType: ONLINE_ORDER_REFERENCE, referenceId: id } as const;
-    if (to === 'SHIPPED') {
-      await this.reservations.consumeHold(tx, hold, { note: number, actorId: staffId });
-    } else if (to === 'CANCELLED') {
-      await this.reservations.releaseHold(tx, hold);
-    }
-    await tx.order.update({
-      where: { id },
-      data: { status: to, fulfillmentStatus: to === 'SHIPPED' ? 'FULFILLED' : undefined },
-    });
-    await tx.orderStatusHistory.create({
-      data: { tenantId, orderId: id, fromStatus: from, toStatus: to, note, changedById: staffId },
-    });
-    await this.outbox.publish(tx, 'order.status_changed', { orderId: id, status: to }, tenantId);
-    await this.audit.record(
-      {
-        action: 'order.status_changed',
-        entityType: 'order',
-        entityId: id,
-        metadata: { number, from, to, note, byCustomer: staffId === null },
-      },
-      tx,
-    );
   }
 }

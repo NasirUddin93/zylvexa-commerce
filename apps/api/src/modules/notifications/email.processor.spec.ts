@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { EmailProcessor } from './email.processor';
 
 const order = {
+  id: 'o1',
   number: 'ORD-000001',
   currency: 'BDT',
   total: new Prisma.Decimal('1290.5'),
@@ -11,10 +12,16 @@ const order = {
 
 describe('EmailProcessor: orders', () => {
   const findFirst = jest.fn();
+  const findShipment = jest.fn();
+  const findReturn = jest.fn();
   const send = jest.fn();
   const record = jest.fn();
   const processor = new EmailProcessor(
-    { order: { findFirst } } as never,
+    {
+      order: { findFirst },
+      shipment: { findFirst: findShipment },
+      orderReturn: { findFirst: findReturn },
+    } as never,
     { send } as never,
     {} as never,
     {} as never,
@@ -52,6 +59,27 @@ describe('EmailProcessor: orders', () => {
       run('order.status_changed', { orderId: 'o1', status: 'PROCESSING' }),
     ).resolves.toBe('skipped');
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells how to follow the parcel', async () => {
+    findShipment.mockResolvedValue({
+      courierName: 'Steadfast',
+      trackingNumber: 'T-1',
+      trackingUrl: 'https://courier.test/T-1',
+    });
+    await run('order.status_changed', { orderId: 'o1', status: 'SHIPPED' });
+    const { text, html } = send.mock.calls[0][0];
+    expect(text).toContain('It is delivered by Steadfast, tracking number T-1.');
+    expect(html).toContain('href="https://courier.test/T-1"');
+  });
+
+  it('sends the answer to a return with the message of the store', async () => {
+    findReturn.mockResolvedValue({ status: 'REJECTED', reply: 'It was <used>' });
+    await run('order.return_decided', { orderId: 'o1', returnId: 'r1' });
+    expect(findReturn.mock.calls[0][0].where).toEqual({ id: 'r1', tenantId: 't1', orderId: 'o1' });
+    const { text, html } = send.mock.calls[0][0];
+    expect(text).toContain('cannot accept your return for order ORD-000001');
+    expect(html).toContain('It was &lt;used&gt;');
   });
 
   it('never reads an order without a tenant', async () => {

@@ -180,6 +180,48 @@ describe('Paging (e2e)', () => {
     });
     expected.set('/pos/sales', ids(sales));
 
+    const customer = await db.customer.create({
+      data: { tenantId, email: 'paging@test.dev', name: 'Customer', passwordHash: 'x' },
+    });
+    const onlineOrders = await db.order.createManyAndReturn({
+      data: times.map((createdAt, i) => ({
+        ...amounts,
+        tenantId,
+        number: `ORD-${i}`,
+        customerId: customer.id,
+        warehouseId,
+        paymentMethod: 'CASH_ON_DELIVERY' as const,
+        discountTotal: '0',
+        deliveryFee: '0',
+        createdAt,
+      })),
+    });
+    const shipments = await db.shipment.createManyAndReturn({
+      data: onlineOrders.map(({ id: orderId, number, createdAt }) => ({
+        tenantId,
+        orderId,
+        courier: 'OTHER' as const,
+        courierName: 'Rider',
+        status: 'DELIVERED' as const,
+        reference: `${tenantId.slice(-12)}-${number}`,
+        codAmount: '0',
+        createdById: userId,
+        createdAt,
+      })),
+    });
+    expected.set('/shipments', ids(shipments));
+    const orderReturns = await db.orderReturn.createManyAndReturn({
+      data: onlineOrders.map(({ id: orderId, number, createdAt }) => ({
+        tenantId,
+        number: `RET-${number}`,
+        orderId,
+        status: 'REQUESTED' as const,
+        reason: 'DAMAGED' as const,
+        createdAt,
+      })),
+    });
+    expected.set('/returns', ids(orderReturns));
+
     const logs = await db.auditLog.createManyAndReturn({
       data: times.map((createdAt) => ({
         tenantId,
@@ -209,6 +251,8 @@ describe('Paging (e2e)', () => {
     ['/supplier-returns'],
     ['/pos/sessions'],
     ['/pos/sales'],
+    ['/shipments'],
+    ['/returns'],
     ['/audit-logs', 'action=test.paging&'],
   ])('lists every row of %s once', async (path, filter = '', field = 'id') => {
     const found = await threePages(

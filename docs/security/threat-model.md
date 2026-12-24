@@ -1,4 +1,4 @@
-# Threat model (Phases 0–5)
+# Threat model (Phases 0–6)
 
 | Threat                                  | Mitigation                                                                                                                     |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -15,5 +15,10 @@
 | Price tampering at checkout             | The client sends no prices; the server prices the stored cart and only compares `expectedTotal`                                |
 | Stock hoarding through fake orders      | Online ordering is opt-in, needs an account and is rate limited. Orders are not verified, so staff must cancel suspicious ones |
 | Host header abuse on storefront         | Host must match `<slug>.<root domain>` or a DNS-verified domain                                                                |
+| Forged or repeated payment messages     | Signature check, then the result is asked from the provider; applied once under the order lock; unique keys; e2e tests         |
+| Refunding twice or too much             | Saved before it is requested, counted while pending, never repeated automatically; `orders.refund`; audit log                  |
+| Theft of merchant or courier keys       | AES-256-GCM, bound to the tenant; never returned by the API or logged                                                          |
+| Booking a parcel twice                  | Saved before it is booked, one open parcel per order, never booked again automatically                                         |
+| Restocking goods that never came back   | Only on inspection by staff with `orders.manage`; never more than was ordered; audit log                                       |
 | Secrets leakage                         | Zod-validated env, production refuses placeholder secrets, logs redact auth headers/cookies/passwords                          |
 | Audit tampering                         | `audit_logs` append-only trigger                                                                                               |

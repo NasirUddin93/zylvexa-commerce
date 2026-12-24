@@ -32,7 +32,7 @@ Customer routes (`/api/v1/storefront`) need the `x-storefront-host` header. "Cus
   business that only uses the POS cannot have its stock reserved from the internet.
 - One warehouse supplies all online orders. Once it is set, only its stock counts for the public
   `inStock` flag. Changing it affects new orders only.
-- Delivery is a flat fee per order and is not taxed. Zones and couriers come in Phase 6.
+- Delivery costs a fee per order, which can differ per zone and is not taxed ([rules](shipping-returns.md#delivery-fee)).
 
 ## Customers
 
@@ -75,34 +75,37 @@ not alter it.
 
 ```
 PENDING → CONFIRMED → PROCESSING → READY_TO_SHIP → SHIPPED → DELIVERED
-   └──────────┴────────────┴──────────────┴→ CANCELLED     └→ FAILED
+   └──────────┴────────────┴──────────────┴→ CANCELLED     └→ FAILED  └→ PARTIALLY_RETURNED → RETURNED
 ```
 
-| Status              | Values                     | Changes when                                |
-| ------------------- | -------------------------- | ------------------------------------------- |
-| `status`            | the lifecycle above        | staff move the order on, or it is cancelled |
-| `fulfillmentStatus` | `UNFULFILLED`, `FULFILLED` | the goods leave the warehouse (`SHIPPED`)   |
-| `paymentStatus`     | `UNPAID`, `PAID`           | staff record the collected cash             |
+| Status              | Values                                             | Changes when                                                      |
+| ------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| `status`            | the lifecycle above                                | staff or the courier move it on, it is cancelled, or goods return |
+| `fulfillmentStatus` | `UNFULFILLED`, `FULFILLED`                         | the goods leave the warehouse (`SHIPPED`)                         |
+| `paymentStatus`     | `UNPAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED` | cash is recorded, an online payment arrives, or money goes back   |
 
-- The stock hold has no expiry, because cash on delivery has no payment to wait for. It ends when the
+- The stock hold itself has no expiry. It ends when the
   order ships (`RESERVATION_CONSUMED` movement) or is cancelled (released). Staff cannot release or
-  consume an order's reservation through the inventory API. Orders that are paid online will need an
-  expiry in Phase 6.
+  consume an order's reservation through the inventory API. An online order that is not paid in time is
+  cancelled by the worker, which releases its stock ([payments](payments.md)).
 - Every change locks the order row first, so shipping and cancelling at the same time cannot both
   succeed.
-- Customers can cancel while the order is `PENDING`. After that only staff can, until it ships.
+- Customers can cancel while the order is `PENDING` and unpaid. After that only staff can, until it ships.
 - `FAILED` means the delivery failed, e.g. the customer refused the parcel. The goods are **not** put
-  back automatically: inspect them, then record a stock adjustment.
-- The only payment method is `CASH_ON_DELIVERY`. The whole amount is recorded once, after delivery.
+  back automatically: inspect them, then record them as a return ([rules](shipping-returns.md#returns)).
+- Payment methods: `CASH_ON_DELIVERY`, where staff record the whole amount once, after delivery, and
+  `ONLINE`, which has to be paid before the order can be confirmed ([payments](payments.md)).
+- `OrderWorkflowService` is the only code that changes the status or the money of an order.
 - `order_status_history` and `order_payments` are append-only (triggers reject UPDATE/DELETE). Staff
   notes are never shown to customers.
 - Staff see the orders of warehouses in their branches. Customers belong to the whole tenant.
-- Customers get an email when an order is placed, confirmed, shipped, delivered, cancelled or failed.
+- Customers get an email when an order is placed, confirmed, shipped (with the tracking number), delivered,
+  cancelled or failed, when a return is accepted or rejected, and when a refund has gone back.
 
 ## Tracking without signing in
 
 `POST /orders/track` needs the order number and the phone number of the delivery address, and returns
-only the status and its history. Order numbers are easy to guess, so a wrong phone number gives the
+only the status, its history and how to follow the parcel. Order numbers are easy to guess, so a wrong phone number gives the
 same 404 as an unknown order, and the route has the strict rate limit of the sign-in routes.
 
 ## Admin screens
@@ -111,7 +114,7 @@ same 404 as an unknown order, and the route has the strict rate limit of the sig
 | -------------------------------- | -------------------------------------------------------- | ------------------------------------ |
 | `/orders`, `/orders/[id]`        | orders, and the buttons that move an order on            | `orders.read`, `orders.manage`       |
 | `/customers`, `/customers/[id]`  | customers with their orders, and disabling an account    | `customers.read`, `customers.manage` |
-| `/settings`, "Online store" card | taking orders, the supplying warehouse, the delivery fee | `tenant.manage`                      |
+| `/settings`, "Online store" card | taking orders, the warehouse, delivery fees, return days | `tenant.manage`                      |
 
 - The order list reloads every 30 seconds, because orders arrive from outside.
 - `PENDING` is shown as "New" and `FAILED` as "Delivery failed".
@@ -145,4 +148,4 @@ same 404 as an unknown order, and the route has the strict rate limit of the sig
 - `acceptsOrders` in `GET /tenant` is cached for a minute. Checkout always checks the current setting.
 
 Not built yet: guest checkout, customer password reset and email verification, customer groups and
-ledger, coupons, delivery zones, invoices, online payments, couriers, returns and refunds.
+ledger, coupons and invoices.

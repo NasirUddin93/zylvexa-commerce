@@ -40,6 +40,19 @@ export const envSchema = z.object({
 
   STOREFRONT_ROOT_DOMAIN: z.string().min(1).default('localhost'),
 
+  /** Where payment providers reach this API from the internet. */
+  API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
+  /** Encrypts the merchant passwords of the businesses. Without it nobody can pay online. */
+  CREDENTIALS_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => v === '' || Buffer.from(v, 'base64').length === 32, {
+      message: 'CREDENTIALS_ENCRYPTION_KEY must be 32 bytes in base64',
+    })
+    .default(''),
+  /** The provider's test system. Point it at a fake one to work offline. */
+  SSLCOMMERZ_SANDBOX_URL: z.string().url().default('https://sandbox.sslcommerz.com'),
+  STEADFAST_API_URL: z.string().url().default('https://portal.packzy.com/api/v1'),
+
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
   SMTP_USER: z.string().optional(),

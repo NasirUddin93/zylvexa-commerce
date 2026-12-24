@@ -6,6 +6,7 @@ import { PrismaModule } from './database/prisma.module';
 import { CacheModule } from './infrastructure/cache/cache.module';
 import { loggerOptions } from './infrastructure/logging';
 import { MailService } from './infrastructure/mail/mail.service';
+import { MetricsModule } from './infrastructure/metrics/metrics.module';
 import { OutboxRelayService } from './infrastructure/outbox/outbox-relay.service';
 import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { DeadLetterService } from './infrastructure/queue/dead-letter.service';
@@ -18,6 +19,10 @@ import { EmailProcessor } from './modules/notifications/email.processor';
 import { InventoryAlertProcessor } from './modules/notifications/inventory-alert.processor';
 import { MaintenanceProcessor } from './modules/notifications/maintenance.processor';
 import { NotificationLogService } from './modules/notifications/notification-log.service';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { PaymentsProcessor } from './modules/payments/payments.processor';
+import { ShipmentsModule } from './modules/shipments/shipments.module';
+import { ShipmentsProcessor } from './modules/shipments/shipments.processor';
 import { TenantsModule } from './modules/tenants/tenants.module';
 
 /**
@@ -32,10 +37,14 @@ import { TenantsModule } from './modules/tenants/tenants.module';
     RedisModule,
     CacheModule,
     OutboxModule,
+    // Services that the worker shares with the API count events.
+    MetricsModule,
     AuditLogsModule,
     QueueModule,
     TenantsModule,
     InventoryModule,
+    PaymentsModule,
+    ShipmentsModule,
   ],
   providers: [
     MailService,
@@ -46,6 +55,8 @@ import { TenantsModule } from './modules/tenants/tenants.module';
     EmailProcessor,
     InventoryAlertProcessor,
     MaintenanceProcessor,
+    PaymentsProcessor,
+    ShipmentsProcessor,
   ],
 })
 export class WorkerModule {}

@@ -7,8 +7,7 @@ import {
 } from '@zylvexa/shared-utils';
 
 /**
- * Totals of a cart or an order: the line totals plus the store's flat delivery fee, which is not
- * taxed. Nothing to deliver means no fee.
+ * Totals of a cart or an order: the line totals plus the delivery fee, which is not taxed. Nothing to deliver means no fee.
  */
 export function orderTotals(lines: LineAmounts[], deliveryFee: string, currency: string) {
   const goods = sumLines(lines, currency);

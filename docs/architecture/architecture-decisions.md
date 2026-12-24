@@ -11,3 +11,4 @@ Full records are in [`../decisions`](../decisions). Summary:
 | 0005 | Short-lived JWT + rotating opaque refresh tokens in an httpOnly cookie | Accepted |
 | 0006 | Money as `Decimal(19,4)` in the DB and decimal strings in the API      | Accepted |
 | 0007 | Opaque, database-checked session tokens for storefront customers       | Accepted |
+| 0008 | Online payments through each business's own merchant account           | Accepted |

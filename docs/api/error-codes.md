@@ -19,6 +19,7 @@ Defined in `packages/contracts/src/api.ts` (`ERROR_CODES`).
 | INVALID_STATE_TRANSITION   | 409       | e.g. receiving a cancelled transfer                                 |
 | INSUFFICIENT_STOCK         | 409       | Not enough available quantity; `details` contain available amounts  |
 | STORE_NOT_ACCEPTING_ORDERS | 409       | The online store is not set up or is closed for orders              |
+| PAYMENT_UNAVAILABLE        | 409 / 503 | Online payment is off, not set up, or the provider does not answer  |
 | IDEMPOTENCY_KEY_REQUIRED   | 400       | Missing `Idempotency-Key`                                           |
 | IDEMPOTENCY_KEY_REUSED     | 422       | Same key, different request                                         |
 | IDEMPOTENCY_IN_PROGRESS    | 409       | Same key still being processed                                      |

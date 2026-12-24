@@ -27,9 +27,12 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { PosModule } from './modules/pos/pos.module';
 import { PurchasesModule } from './modules/purchases/purchases.module';
+import { ReturnsModule } from './modules/returns/returns.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { ShipmentsModule } from './modules/shipments/shipments.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
@@ -77,6 +80,9 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
     CustomersModule,
     CartModule,
     OrdersModule,
+    PaymentsModule,
+    ShipmentsModule,
+    ReturnsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

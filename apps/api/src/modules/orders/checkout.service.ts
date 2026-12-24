@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { type CustomerOrderDto } from '@zylvexa/contracts';
-import { addDecimal, compareDecimal } from '@zylvexa/shared-utils';
+import { addDecimal, compareDecimal, deliveryFeeFor } from '@zylvexa/shared-utils';
 import { type CustomerContext } from '../../common/context/customer-context';
 import { AppException } from '../../common/errors/app.exception';
 import { nextDocumentNumber } from '../../common/utils/document-number';
@@ -13,8 +13,10 @@ import { type CartLine, CartService } from '../cart/cart.service';
 import { orderTotals } from '../cart/order-totals';
 import { toAddress } from '../customers/customer.mapper';
 import { ONLINE_ORDER_REFERENCE, ReservationsService } from '../inventory/reservations.service';
-import { OnlineStoreService } from '../storefront/online-store.service';
+import { PaymentAccountsService } from '../payments/payment-accounts.service';
+import { OnlineStoreService, toZones } from '../storefront/online-store.service';
 import { type CheckoutDto } from './dto/order.dto';
+import { PAYMENT_WINDOW_MS } from './order-state';
 import { customerOrderInclude, toCustomerOrderDto } from './order.mapper';
 
 /** Says which products are short, but not how many are left: that is not public. */
@@ -41,6 +43,7 @@ export class CheckoutService {
     private readonly reservations: ReservationsService,
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
+    private readonly paymentAccounts: PaymentAccountsService,
   ) {}
 
   async place(customer: CustomerContext, dto: CheckoutDto): Promise<CustomerOrderDto> {
@@ -49,7 +52,11 @@ export class CheckoutService {
       const store = await this.stores.requireOpen(tx, tenantId);
       const lines = await this.carts.lockLines(tx, customer, store);
       this.assertOrderable(lines);
-      const totals = orderTotals(lines, store.deliveryFee.toFixed(), currency);
+      const deliveryFee = deliveryFeeFor(
+        { deliveryFee: store.deliveryFee.toFixed(), deliveryZones: toZones(store) },
+        dto.shippingAddress,
+      );
+      const totals = orderTotals(lines, deliveryFee, currency);
       if (compareDecimal(totals.total, dto.expectedTotal) !== 0) {
         throw AppException.conflict('Prices have changed. Review your cart and try again', [
           { expectedTotal: dto.expectedTotal, total: totals.total },
@@ -58,6 +65,8 @@ export class CheckoutService {
       if (compareDecimal(addDecimal(totals.total, totals.discountTotal), MAX_AMOUNT) > 0) {
         throw AppException.badRequest('The total amount is too large');
       }
+      const online = dto.paymentMethod === 'ONLINE';
+      if (online) await this.paymentAccounts.assertPayable(tx, tenantId, totals.total, currency);
 
       const id = uuidv7();
       await this.holdStock(tx, tenantId, id, store.warehouseId, lines);
@@ -71,6 +80,7 @@ export class CheckoutService {
           customerId,
           warehouseId: store.warehouseId,
           paymentMethod: dto.paymentMethod,
+          paymentDueAt: online ? new Date(Date.now() + PAYMENT_WINDOW_MS) : null,
           // An order that costs nothing has nothing to collect.
           paymentStatus: compareDecimal(totals.total, '0') === 0 ? 'PAID' : 'UNPAID',
           currency,
@@ -113,6 +123,7 @@ export class CheckoutService {
       );
       return toCustomerOrderDto(
         await tx.order.findUniqueOrThrow({ where: { id }, include: customerOrderInclude }),
+        store.returnDays,
       );
     });
   }
@@ -132,8 +143,8 @@ export class CheckoutService {
   }
 
   /**
-   * The hold has no expiry: with cash on delivery there is no payment to wait for, so it ends
-   * when the order ships or is cancelled.
+   * The hold has no expiry of its own: it ends when the order ships or is cancelled. Orders that
+   * are not paid online in time are cancelled, so order and stock never disagree.
    */
   private async holdStock(
     tx: Tx,

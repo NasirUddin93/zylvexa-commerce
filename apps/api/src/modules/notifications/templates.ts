@@ -1,4 +1,8 @@
-import { type OrderStatus } from '@zylvexa/contracts';
+import {
+  type OrderPaymentMethod,
+  type OrderStatus,
+  type ShipmentTrackingDto,
+} from '@zylvexa/contracts';
 
 /** Plain, dependency-free email templates. User-controlled values are escaped in HTML. */
 const esc = (s: string) =>
@@ -64,23 +68,65 @@ export const templates = {
       `${sku} has ${available} unit(s) available in ${warehouse} (threshold ${threshold}).`,
     ),
   }),
-  orderPlaced: (store: string, number: string, total: string, items: string[]) => {
-    const body = `${store} received your order ${number}. The total is ${total}, to be paid in cash on delivery.`;
+  orderPlaced: (
+    store: string,
+    number: string,
+    total: string,
+    items: string[],
+    method: OrderPaymentMethod,
+  ) => {
+    const how =
+      method === 'ONLINE'
+        ? 'to be paid online. The store prepares it once you have paid'
+        : 'to be paid in cash on delivery';
+    const body = `${store} received your order ${number}. The total is ${total}, ${how}.`;
     return {
       subject: `${store}: order ${number} received`,
       text: `${body}\n\n${items.map((i) => `- ${i}`).join('\n')}`,
       html: layout('Thank you for your order', body, undefined, items),
     };
   },
+  orderRefunded: (store: string, number: string, amount: string) => {
+    const body = `${store} refunded ${amount} for your order ${number}. It can take some days until your bank or wallet shows it.`;
+    return {
+      subject: `${store}: refund for order ${number}`,
+      text: body,
+      html: layout(`Refund for order ${number}`, body),
+    };
+  },
+  returnDecided: (store: string, order: string, approved: boolean, reply: string | null) => {
+    const body = approved
+      ? `${store} accepts your return for order ${order}. Send the products back as agreed with the store.`
+      : `${store} cannot accept your return for order ${order}.`;
+    const list = reply ? [`Message from the store: ${reply}`] : [];
+    return {
+      subject: `${store}: your return for order ${order}`,
+      text: [body, ...list].join('\n\n'),
+      html: layout(approved ? 'Return accepted' : 'Return not accepted', body, undefined, list),
+    };
+  },
   /** Null when the customer is not told about this status. */
-  orderStatus: (store: string, number: string, status: OrderStatus) => {
+  orderStatus: (
+    store: string,
+    number: string,
+    status: OrderStatus,
+    parcel?: ShipmentTrackingDto,
+  ) => {
     const news = ORDER_NEWS[status];
     if (!news) return null;
-    const body = `Your order ${number} from ${store} ${news.body}`;
+    const link = parcel?.trackingUrl
+      ? { href: parcel.trackingUrl, label: 'Follow your parcel' }
+      : undefined;
+    const by = parcel
+      ? ` It is delivered by ${parcel.courierName}${
+          parcel.trackingNumber ? `, tracking number ${parcel.trackingNumber}` : ''
+        }.`
+      : '';
+    const body = `Your order ${number} from ${store} ${news.body}${by}`;
     return {
       subject: `${store}: order ${number} ${news.subject}`,
-      text: body,
-      html: layout(`Order ${number}`, body),
+      text: link ? `${body}\n\n${link.label}: ${link.href}` : body,
+      html: layout(`Order ${number}`, body, link),
     };
   },
 };

@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type OnlineStoreSettings, type Prisma } from '@prisma/client';
-import { type OnlineStoreSettingsDto } from '@zylvexa/contracts';
+import { type Prisma } from '@prisma/client';
+import { type DeliveryZoneDto, type OnlineStoreSettingsDto } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
 import { assertMoney } from '../../common/utils/money';
@@ -9,20 +9,26 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { CacheService } from '../../infrastructure/cache/cache.service';
 import { AuditService } from '../audit-logs/audit.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
-import { type UpdateOnlineStoreDto } from './dto/online-store.dto';
+import { type DeliveryZoneInputDto, type UpdateOnlineStoreDto } from './dto/online-store.dto';
 
 const storeInclude = {
   warehouse: { select: { isActive: true } },
+  zones: { orderBy: { name: 'asc' } },
 } satisfies Prisma.OnlineStoreSettingsInclude;
 
 export type OnlineStore = Prisma.OnlineStoreSettingsGetPayload<{ include: typeof storeInclude }>;
 
-function toDto(s: OnlineStoreSettings): OnlineStoreSettingsDto {
+export const toZones = (store: Pick<OnlineStore, 'zones'>): DeliveryZoneDto[] =>
+  store.zones.map(({ name, fee, areas }) => ({ name, fee: decimalToString(fee), areas }));
+
+function toDto(s: OnlineStore): OnlineStoreSettingsDto {
   return {
     acceptsOrders: s.acceptsOrders,
     warehouseId: s.warehouseId,
     currency: s.currency,
     deliveryFee: decimalToString(s.deliveryFee),
+    deliveryZones: toZones(s),
+    returnDays: s.returnDays,
   };
 }
 
@@ -69,6 +75,8 @@ export class OnlineStoreService {
       warehouseId: null,
       currency: await this.tenantCurrency(this.prisma, ctx.tenantId),
       deliveryFee: '0',
+      deliveryZones: [],
+      returnDays: 0,
     };
   }
 
@@ -82,26 +90,52 @@ export class OnlineStoreService {
         warehouseId: dto.warehouseId,
         currency,
         deliveryFee: assertMoney(dto.deliveryFee, currency),
+        returnDays: dto.returnDays,
       };
-      const saved = await tx.onlineStoreSettings.upsert({
+      const zones = dto.deliveryZones && this.cleanZones(dto.deliveryZones, currency);
+      await tx.onlineStoreSettings.upsert({
         where: { tenantId: ctx.tenantId },
         create: { ...data, tenantId: ctx.tenantId },
         update: data,
       });
+      if (zones) {
+        await tx.deliveryZone.deleteMany({ where: { tenantId: ctx.tenantId } });
+        await tx.deliveryZone.createMany({
+          data: zones.map((z) => ({ ...z, tenantId: ctx.tenantId })),
+        });
+      }
       await this.audit.record(
         {
           action: 'online_store.updated',
           entityType: 'online_store',
           entityId: ctx.tenantId,
-          metadata: data,
+          metadata: { ...data, deliveryZones: zones },
         },
         tx,
       );
-      return saved;
+      return (await this.find(ctx.tenantId, tx))!;
     });
     // The in-stock flags of cached products depend on the warehouse.
     await this.cache.invalidateNamespace(ctx.tenantId, 'catalog');
     return toDto(settings);
+  }
+
+  /** A place in two zones would have two fees. */
+  private cleanZones(zones: DeliveryZoneInputDto[], currency: string): DeliveryZoneInputDto[] {
+    const names = new Set<string>();
+    const places = new Set<string>();
+    const add = (set: Set<string>, value: string, message: string) => {
+      const key = value.toLowerCase();
+      if (set.has(key)) throw AppException.badRequest(`${message}: ${value}`);
+      set.add(key);
+    };
+    return zones.map(({ name, fee, areas }) => {
+      add(names, name, 'Two delivery zones have the same name');
+      const clean = areas.map((area) => area.trim().replace(/\s+/g, ' ')).filter(Boolean);
+      if (!clean.length) throw AppException.badRequest(`Delivery zone without places: ${name}`);
+      for (const area of clean) add(places, area, 'A place is in the delivery zones twice');
+      return { name, fee: assertMoney(fee, currency), areas: clean };
+    });
   }
 
   private async tenantCurrency(client: Tx | PrismaService, tenantId: string): Promise<string> {

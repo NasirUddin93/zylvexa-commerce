@@ -1,5 +1,6 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
+import { type Prisma } from '@prisma/client';
 import { type OrderStatus } from '@zylvexa/contracts';
 import { formatMoney } from '@zylvexa/shared-utils';
 import { type Job } from 'bullmq';
@@ -86,7 +87,9 @@ export class EmailProcessor extends WorkerHost {
         break;
       }
       case 'order.placed':
-      case 'order.status_changed': {
+      case 'order.status_changed':
+      case 'order.refunded':
+      case 'order.return_decided': {
         // Tenant-scoped job: an order is only ever read together with the event's tenant.
         const order =
           tenantId &&
@@ -99,15 +102,43 @@ export class EmailProcessor extends WorkerHost {
           }));
         if (!order) return 'skipped';
         const store = order.customer.tenant.name;
-        const mail =
-          type === 'order.placed'
-            ? templates.orderPlaced(
-                store,
-                order.number,
-                formatMoney(order.total.toFixed(), order.currency),
-                order.items.map((i) => `${i.quantity} × ${i.productName} (${i.variantName})`),
-              )
-            : templates.orderStatus(store, order.number, payload.status as OrderStatus);
+        const money = (value: Prisma.Decimal) => formatMoney(value.toFixed(), order.currency);
+        let mail: ReturnType<typeof templates.orderStatus>;
+        if (type === 'order.placed') {
+          mail = templates.orderPlaced(
+            store,
+            order.number,
+            money(order.total),
+            order.items.map((i) => `${i.quantity} × ${i.productName} (${i.variantName})`),
+            order.paymentMethod,
+          );
+        } else if (type === 'order.refunded') {
+          const refund = await this.prisma.refund.findFirst({
+            where: { id: String(payload.refundId), tenantId, orderId: order.id },
+          });
+          mail = refund && templates.orderRefunded(store, order.number, money(refund.amount));
+        } else if (type === 'order.return_decided') {
+          const found = await this.prisma.orderReturn.findFirst({
+            where: { id: String(payload.returnId), tenantId, orderId: order.id },
+          });
+          mail =
+            found &&
+            templates.returnDecided(store, order.number, found.status !== 'REJECTED', found.reply);
+        } else {
+          const status = payload.status as OrderStatus;
+          const parcel =
+            status === 'SHIPPED'
+              ? await this.prisma.shipment.findFirst({
+                  where: {
+                    tenantId,
+                    orderId: order.id,
+                    status: { in: ['IN_TRANSIT', 'DELIVERED'] },
+                  },
+                  orderBy: { id: 'desc' },
+                })
+              : null;
+          mail = templates.orderStatus(store, order.number, status, parcel ?? undefined);
+        }
         if (!mail) return 'skipped';
         message = { to: order.customer.email, template: type.replace(/[._]/g, '-'), ...mail };
         break;

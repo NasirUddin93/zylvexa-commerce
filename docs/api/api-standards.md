@@ -26,7 +26,7 @@ products imported in one go, can repeat on one page and be missing from another.
 ## Idempotency
 
 Mutations that move stock (adjustments, transfers and their transitions, reservations, goods receipts,
-supplier returns, POS sales, checkout, order status changes and cancellations), order payments, POS
+supplier returns, POS sales, checkout, order status changes and cancellations), order payments and refunds, shipments, returns, POS
 session opening, closing and cash movements, purchase-order creation and supplier payments require an
 `Idempotency-Key` header (UUID recommended). The same key + same body replays the stored response
 with `Idempotent-Replayed: true`; the same key with a different body returns

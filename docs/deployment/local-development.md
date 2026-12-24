@@ -21,3 +21,29 @@ pnpm dev:storefront           # http://<tenant-slug>.localhost:3200
 - Full stack in containers: `docker compose --profile app up --build`, then
   http://admin.localhost:8088 and http://demo-shop.localhost:8088
 - Monitoring: `docker compose --profile monitoring up -d` → Prometheus :9090, Grafana :3300
+
+## Online payments without an account
+
+A fake SSLCommerz runs on your computer. No real money moves.
+
+1. In `.env` set `SSLCOMMERZ_SANDBOX_URL=http://localhost:4599` and a `CREDENTIALS_ENCRYPTION_KEY`
+   (`openssl rand -base64 32`), then restart the API and the worker.
+2. Start it: `pnpm --filter @zylvexa/api dev:fake-payments`
+3. In the admin, open Settings → Online payments. Enter store `teststore`, password `testpass`, leave
+   the mode on Test and tick "Customers can pay online".
+4. Order something in the store and choose "Pay online".
+
+It forgets everything when it stops, so pay before you restart it.
+
+## A courier without an account
+
+A fake Steadfast runs on your computer. No real parcel is sent. **Without the first step, bookings go to
+the real Steadfast.**
+
+1. In `.env` set `STEADFAST_API_URL=http://localhost:4600` and a `CREDENTIALS_ENCRYPTION_KEY`, then
+   restart the API and the worker.
+2. Start it: `pnpm --filter @zylvexa/api dev:fake-courier`
+3. In the admin, open Settings → Courier. Enter API key `testkey`, secret key `testsecret` and tick
+   "Book parcels at Steadfast".
+4. Move an order to "Ready to ship" and book the parcel.
+5. Open http://localhost:4600, choose what the courier reports, then press "Check now" in the order.

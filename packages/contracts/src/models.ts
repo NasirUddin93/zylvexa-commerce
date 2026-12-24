@@ -1,4 +1,8 @@
 import type {
+  Courier,
+  ShipmentStatus,
+  OrderReturnReason,
+  OrderReturnStatus,
   AdjustmentReason,
   CartIssue,
   CustomerStatus,
@@ -8,11 +12,15 @@ import type {
   OrderPaymentMethod,
   OrderPaymentStatus,
   OrderStatus,
+  PaymentProvider,
+  PaymentStatus,
   PosCashMovementType,
   PosPaymentMethod,
   PosSessionStatus,
   ProductStatus,
   PurchaseOrderStatus,
+  RefundChannel,
+  RefundStatus,
   ReservationStatus,
   SupplierPaymentMethod,
   SupplierReturnReason,
@@ -520,6 +528,8 @@ export interface StorefrontTenantDto {
   currency: string;
   /** False: the store is a catalog only and checkout is refused. May lag a change by a minute. */
   acceptsOrders: boolean;
+  /** Null: the store takes cash on delivery only. */
+  onlinePayment: { isTest: boolean } | null;
 }
 
 /** How a business sells online. */
@@ -528,8 +538,45 @@ export interface OnlineStoreSettingsDto {
   /** Warehouse that supplies online orders; null until the store is set up. */
   warehouseId: string | null;
   currency: string;
-  /** Flat charge per order, not taxed. */
+  /** Charge per order, not taxed, for every place without its own zone. */
   deliveryFee: DecimalString;
+  deliveryZones: DeliveryZoneDto[];
+  /** Days after delivery in which customers can ask to return something; 0 turns this off. */
+  returnDays: number;
+}
+
+/** Places with their own delivery fee. */
+export interface DeliveryZoneDto {
+  name: string;
+  fee: DecimalString;
+  /** Names of cities or districts. */
+  areas: string[];
+}
+
+/** The business's own account at a courier. The keys are never returned. */
+export interface CourierAccountDto {
+  courier: Courier;
+  isEnabled: boolean;
+  hasKeys: boolean;
+  /** Why the business cannot use the courier, whatever its settings. */
+  unavailable: string | null;
+}
+
+/** The business's own merchant account at a payment provider. The password is never returned. */
+export interface PaymentAccountDto {
+  provider: PaymentProvider;
+  isEnabled: boolean;
+  /** False: test mode, in which no real money moves. */
+  isLive: boolean;
+  merchantId: string;
+  hasSecret: boolean;
+  /** Why the business cannot take online payments, whatever its settings. */
+  unavailable: string | null;
+}
+
+/** Where to send the shopper to pay; null when the order turns out to be paid already. */
+export interface PaymentStartDto {
+  redirectUrl: string | null;
 }
 
 /** A shopper's account at one store. */
@@ -605,6 +652,8 @@ export interface CartItemDto extends OrderItemDto {
 /** Always priced from the catalog at the time of the request. */
 export interface CartDto extends OrderTotalsDto {
   items: CartItemDto[];
+  /** Not empty: `deliveryFee` and `total` hold only for addresses outside these zones. */
+  deliveryZones: DeliveryZoneDto[];
   /** True when the store takes orders, the cart is not empty and no line has an issue. */
   canCheckout: boolean;
 }
@@ -616,6 +665,10 @@ export interface OrderSummaryDto extends OrderTotalsDto {
   paymentStatus: OrderPaymentStatus;
   fulfillmentStatus: OrderFulfillmentStatus;
   paymentMethod: OrderPaymentMethod;
+  /** Money sent back so far. */
+  refundedTotal: DecimalString;
+  /** An unpaid online order must be paid by this time, or it is cancelled soon after. */
+  paymentDueAt: string | null;
   /** Written by the customer at checkout. */
   note: string | null;
   createdAt: string;
@@ -633,6 +686,21 @@ export interface CustomerOrderDto extends OrderSummaryDto {
   timeline: OrderTimelineEntryDto[];
   /** Customers can cancel only until the store confirms the order. */
   canCancel: boolean;
+  /** The order can be paid online now. */
+  canPay: boolean;
+  /** The latest attempt to pay online. */
+  payment: { status: PaymentStatus; isTest: boolean } | null;
+  shipment: ShipmentTrackingDto | null;
+  returns: Omit<OrderReturnDto, 'value' | 'byCustomer'>[];
+  /** What the customer can ask to return now. */
+  returnable: { variantId: string; quantity: number }[];
+}
+
+/** The parcel as customers see it. */
+export interface ShipmentTrackingDto {
+  courierName: string;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
 }
 
 /** What anyone who knows the order number and phone number may see. */
@@ -641,6 +709,7 @@ export interface OrderTrackingDto {
   status: OrderStatus;
   createdAt: string;
   timeline: OrderTimelineEntryDto[];
+  shipment: ShipmentTrackingDto | null;
 }
 
 /** An order as staff see it. */
@@ -652,8 +721,10 @@ export interface OrderDto extends OrderSummaryDto {
     fromStatus: OrderStatus | null;
     toStatus: OrderStatus;
     note: string | null;
-    /** Staff member; null when the customer did it. */
+    /** Staff member; null when the customer or the system did it. */
     changedById: string | null;
+    /** Done by the system, e.g. after an online payment. */
+    isAutomatic: boolean;
     createdAt: string;
   }[];
   payments: {
@@ -661,7 +732,100 @@ export interface OrderDto extends OrderSummaryDto {
     method: OrderPaymentMethod;
     amount: DecimalString;
     reference: string | null;
-    receivedById: string;
+    /** Staff member who took the cash; null for an online payment. */
+    receivedById: string | null;
+    /** Paid in test mode: no real money was received. */
+    isTest: boolean;
+    /** What can still be refunded of this payment. */
+    refundable: DecimalString;
     createdAt: string;
   }[];
+  /** Attempts to pay online, the latest first. */
+  attempts: {
+    id: string;
+    provider: PaymentProvider;
+    status: PaymentStatus;
+    isTest: boolean;
+    amount: DecimalString;
+    /** The provider's name for this attempt, to look it up in their panel. */
+    reference: string;
+    note: string | null;
+    createdAt: string;
+  }[];
+  refunds: RefundDto[];
+  /** The latest first. */
+  shipments: ShipmentDto[];
+  returns: OrderReturnDto[];
+  /** What can still be returned. */
+  returnable: { variantId: string; quantity: number }[];
+  /** Money received that the order does not need: it was cancelled, or paid twice. */
+  refundDue: DecimalString;
+}
+
+export interface ShipmentDto extends ShipmentTrackingDto {
+  id: string;
+  courier: Courier;
+  status: ShipmentStatus;
+  /** Our name for the parcel, to look it up in the courier's panel. */
+  reference: string;
+  /** What the courier collects from the customer. */
+  codAmount: DecimalString;
+  courierStatus: string | null;
+  note: string | null;
+  /** Staff must look the parcel up at the courier. */
+  needsCheck: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShipmentListItemDto extends ShipmentDto {
+  order: { id: string; number: string; status: OrderStatus; currency: string };
+  recipient: { name: string; phone: string; city: string };
+}
+
+export interface OrderReturnDto {
+  id: string;
+  number: string;
+  status: OrderReturnStatus;
+  reason: OrderReturnReason;
+  note: string | null;
+  /** The store's answer to the customer. */
+  reply: string | null;
+  byCustomer: boolean;
+  items: {
+    variantId: string;
+    productName: string;
+    variantName: string;
+    quantity: number;
+    /** Put back into stock. */
+    restocked: number;
+    /** Arrived, but cannot be sold again. */
+    discarded: number;
+  }[];
+  /** Price of the goods with tax, without delivery: what arrived, or what is expected. */
+  value: DecimalString;
+  createdAt: string;
+  receivedAt: string | null;
+}
+
+export interface OrderReturnListItemDto extends OrderReturnDto {
+  order: { id: string; number: string; currency: string };
+  customerName: string;
+}
+
+export interface RefundDto {
+  id: string;
+  orderPaymentId: string;
+  orderReturnId: string | null;
+  channel: RefundChannel;
+  status: RefundStatus;
+  amount: DecimalString;
+  reason: string;
+  reference: string | null;
+  /** Why it failed or what to check. */
+  note: string | null;
+  /** The provider never confirmed it, so staff must look it up and record the result. */
+  needsCheck: boolean;
+  createdAt: string;
+  completedAt: string | null;
 }

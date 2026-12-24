@@ -97,15 +97,71 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const ORDER_PAYMENT_STATUSES = ['UNPAID', 'PAID'] as const;
+/** PAID also covers an order that was paid twice, until the extra money is refunded. */
+export const ORDER_PAYMENT_STATUSES = ['UNPAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'] as const;
 export type OrderPaymentStatus = (typeof ORDER_PAYMENT_STATUSES)[number];
 
 /** FULFILLED: the goods have left the warehouse. */
 export const ORDER_FULFILLMENT_STATUSES = ['UNFULFILLED', 'FULFILLED'] as const;
 export type OrderFulfillmentStatus = (typeof ORDER_FULFILLMENT_STATUSES)[number];
 
-export const ORDER_PAYMENT_METHODS = ['CASH_ON_DELIVERY'] as const;
+export const ORDER_PAYMENT_METHODS = ['CASH_ON_DELIVERY', 'ONLINE'] as const;
 export type OrderPaymentMethod = (typeof ORDER_PAYMENT_METHODS)[number];
+
+export const PAYMENT_PROVIDERS = ['SSLCOMMERZ'] as const;
+export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
+
+/**
+ * One attempt to pay online. Only SUCCEEDED is final: money can still arrive for an attempt that
+ * FAILED or EXPIRED. REVIEW: the provider reports another amount or currency than was asked for.
+ */
+export const PAYMENT_STATUSES = ['PENDING', 'SUCCEEDED', 'FAILED', 'EXPIRED', 'REVIEW'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const REFUND_STATUSES = ['PENDING', 'SUCCEEDED', 'FAILED'] as const;
+export type RefundStatus = (typeof REFUND_STATUSES)[number];
+
+/** PROVIDER: sent back by the payment provider. MANUAL: staff paid it and record it here. */
+export const REFUND_CHANNELS = ['PROVIDER', 'MANUAL'] as const;
+export type RefundChannel = (typeof REFUND_CHANNELS)[number];
+
+/** OTHER: another courier or the store's own rider; staff enter the tracking number. */
+export const COURIERS = ['STEADFAST', 'OTHER'] as const;
+export type Courier = (typeof COURIERS)[number];
+
+/** BOOKING: the courier has not confirmed yet. RETURNED: not delivered, the parcel comes back. */
+export const SHIPMENT_STATUSES = [
+  'BOOKING',
+  'BOOKED',
+  'IN_TRANSIT',
+  'PARTLY_DELIVERED',
+  'DELIVERED',
+  'RETURNED',
+  'CANCELLED',
+  'REFUSED',
+] as const;
+export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
+
+/** RECEIVED: the goods are back and were inspected. */
+export const ORDER_RETURN_STATUSES = [
+  'REQUESTED',
+  'APPROVED',
+  'REJECTED',
+  'RECEIVED',
+  'CANCELLED',
+] as const;
+export type OrderReturnStatus = (typeof ORDER_RETURN_STATUSES)[number];
+
+/** NOT_DELIVERED is for a parcel that came back; customers cannot choose it. */
+export const ORDER_RETURN_REASONS = [
+  'DAMAGED',
+  'WRONG_ITEM',
+  'NOT_AS_DESCRIBED',
+  'CHANGED_MIND',
+  'NOT_DELIVERED',
+  'OTHER',
+] as const;
+export type OrderReturnReason = (typeof ORDER_RETURN_REASONS)[number];
 
 export const CUSTOMER_STATUSES = ['ACTIVE', 'DISABLED'] as const;
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];

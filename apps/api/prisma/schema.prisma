@@ -116,20 +116,22 @@ model Tenant {
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  domains     TenantDomain[]
-  settings    TenantSetting[]
-  memberships TenantMembership[]
-  roles       Role[]
-  invitations Invitation[]
-  branches    Branch[]
-  categories  Category[]
-  brands      Brand[]
-  products    Product[]
-  auditLogs   AuditLog[]
-  counters    TenantCounter[]
-  suppliers   Supplier[]
-  customers   Customer[]
-  onlineStore OnlineStoreSettings?
+  domains         TenantDomain[]
+  settings        TenantSetting[]
+  memberships     TenantMembership[]
+  roles           Role[]
+  invitations     Invitation[]
+  branches        Branch[]
+  categories      Category[]
+  brands          Brand[]
+  products        Product[]
+  auditLogs       AuditLog[]
+  counters        TenantCounter[]
+  suppliers       Supplier[]
+  customers       Customer[]
+  onlineStore     OnlineStoreSettings?
+  paymentAccounts PaymentAccount[]
+  courierAccounts CourierAccount[]
 
   @@map("tenants")
 }
@@ -1066,13 +1068,31 @@ model OnlineStoreSettings {
   currency      String   @db.Char(3)
   /// Flat charge per order. It is not taxed.
   deliveryFee   Decimal  @default(0) @map("delivery_fee") @db.Decimal(19, 4)
+  /// Days after delivery in which customers can ask to return something; 0 turns this off.
+  returnDays    Int      @default(0) @map("return_days")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  warehouse Warehouse @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  warehouse Warehouse      @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  zones     DeliveryZone[]
 
   @@map("online_store_settings")
+}
+
+/// Places with their own delivery fee. Everywhere else costs the fee of the store.
+model DeliveryZone {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  tenantId String   @map("tenant_id") @db.Uuid
+  name     String   @db.VarChar(60)
+  fee      Decimal  @db.Decimal(19, 4)
+  /// Names of cities or districts, compared with the address without regard to case.
+  areas    String[] @db.VarChar(100)
+
+  store OnlineStoreSettings @relation(fields: [tenantId], references: [tenantId], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@map("delivery_zones")
 }
 
 enum CustomerStatus {
@@ -1195,6 +1215,8 @@ enum OrderStatus {
 enum OrderPaymentStatus {
   UNPAID
   PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
 }
 
 /// FULFILLED means the goods have left the warehouse and the stock ledger.
@@ -1205,6 +1227,30 @@ enum OrderFulfillmentStatus {
 
 enum OrderPaymentMethod {
   CASH_ON_DELIVERY
+  ONLINE
+}
+
+enum PaymentProvider {
+  SSLCOMMERZ
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REVIEW
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum RefundChannel {
+  PROVIDER
+  MANUAL
 }
 
 /// total = subtotal − discount_total + tax_total + delivery_fee. Prices exclude tax.
@@ -1225,6 +1271,11 @@ model Order {
   taxTotal          Decimal                @map("tax_total") @db.Decimal(19, 4)
   deliveryFee       Decimal                @map("delivery_fee") @db.Decimal(19, 4)
   total             Decimal                @db.Decimal(19, 4)
+  /// Money received, also more than the total when an order was paid twice.
+  paidTotal         Decimal                @default(0) @map("paid_total") @db.Decimal(19, 4)
+  refundedTotal     Decimal                @default(0) @map("refunded_total") @db.Decimal(19, 4)
+  /// Pay online until this time. The worker cancels an order that is unpaid a little later.
+  paymentDueAt      DateTime?              @map("payment_due_at") @db.Timestamptz(3)
   /// Written by the customer at checkout.
   note              String?                @db.VarChar(500)
   createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1236,12 +1287,17 @@ model Order {
   items     OrderItem[]
   history   OrderStatusHistory[]
   payments  OrderPayment[]
+  attempts  Payment[]
+  refunds   Refund[]
+  shipments Shipment[]
+  returns   OrderReturn[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
   @@index([tenantId, customerId, createdAt])
   @@index([tenantId, status, createdAt])
   @@index([tenantId, warehouseId, createdAt])
+  @@index([paymentStatus, status, paymentDueAt])
   @@map("orders")
 }
 
@@ -1263,10 +1319,12 @@ model OrderItem {
   discountTotal Decimal @map("discount_total") @db.Decimal(19, 4)
   taxTotal      Decimal @map("tax_total") @db.Decimal(19, 4)
 
-  order   Order          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  variant ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  order   Order             @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  variant ProductVariant    @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  returns OrderReturnItem[]
 
   @@unique([orderId, variantId])
+  @@unique([tenantId, id])
   @@index([tenantId, variantId])
   @@map("order_items")
 }
@@ -1300,8 +1358,10 @@ model OrderStatusHistory {
   toStatus    OrderStatus  @map("to_status")
   /// Internal: customers see the status and time only.
   note        String?      @db.VarChar(500)
-  /// Staff member; null when the customer did it.
+  /// Staff member; null when the customer or the system did it.
   changedById String?      @map("changed_by_id") @db.Uuid
+  /// Done by the system, e.g. after an online payment.
+  isAutomatic Boolean      @default(false) @map("is_automatic")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
@@ -1319,13 +1379,274 @@ model OrderPayment {
   amount       Decimal            @db.Decimal(19, 4)
   /// Receipt or remittance number.
   reference    String?            @db.VarChar(100)
-  receivedById String             @map("received_by_id") @db.Uuid
+  /// Staff member who took the cash; null for an online payment.
+  receivedById String?            @map("received_by_id") @db.Uuid
+  /// The online payment that brought the money; null for cash.
+  paymentId    String?            @unique @map("payment_id") @db.Uuid
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  order Order @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  order   Order    @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  payment Payment? @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  refunds Refund[]
 
+  @@unique([tenantId, id])
+  @@unique([tenantId, paymentId])
   @@index([tenantId, orderId])
   @@map("order_payments")
+}
+
+/// The business's own merchant account at a payment provider.
+model PaymentAccount {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  tenantId        String          @map("tenant_id") @db.Uuid
+  provider        PaymentProvider
+  isEnabled       Boolean         @default(false) @map("is_enabled")
+  /// False: the provider's sandbox, in which no real money moves.
+  isLive          Boolean         @default(false) @map("is_live")
+  merchantId      String          @map("merchant_id") @db.VarChar(100)
+  /// AES-256-GCM, bound to this tenant and provider.
+  secretEncrypted String          @map("secret_encrypted")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider])
+  @@map("payment_accounts")
+}
+
+/// One attempt to pay an order online. The money itself is recorded in order_payments.
+model Payment {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  tenantId              String          @map("tenant_id") @db.Uuid
+  orderId               String          @map("order_id") @db.Uuid
+  provider              PaymentProvider
+  isLive                Boolean         @map("is_live")
+  merchantId            String          @map("merchant_id") @db.VarChar(100)
+  /// Our random name for the attempt at the provider.
+  reference             String          @unique @db.VarChar(40)
+  status                PaymentStatus   @default(PENDING)
+  amount                Decimal         @db.Decimal(19, 4)
+  currency              String          @db.Char(3)
+  redirectUrl           String?         @map("redirect_url") @db.VarChar(1000)
+  /// The provider's name for the money movement; refunds need it.
+  providerTransactionId String?         @map("provider_transaction_id") @db.VarChar(100)
+  /// How the shopper paid, e.g. "BKASH-BKash".
+  channel               String?         @db.VarChar(100)
+  note                  String?         @db.VarChar(500)
+  checkedAt             DateTime?       @map("checked_at") @db.Timestamptz(3)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order    Order          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  received OrderPayment?
+  webhooks WebhookEvent[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@index([status, checkedAt])
+  @@map("payments")
+}
+
+model Refund {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  orderId        String        @map("order_id") @db.Uuid
+  orderPaymentId String        @map("order_payment_id") @db.Uuid
+  /// The return that the money is given back for.
+  orderReturnId  String?       @map("order_return_id") @db.Uuid
+  channel        RefundChannel
+  status         RefundStatus  @default(PENDING)
+  amount         Decimal       @db.Decimal(19, 4)
+  reason         String        @db.VarChar(200)
+  /// The provider's name for the refund, or the receipt number of a manual one.
+  reference      String?       @db.VarChar(100)
+  note           String?       @db.VarChar(500)
+  requestedById  String        @map("requested_by_id") @db.Uuid
+  checkedAt      DateTime?     @map("checked_at") @db.Timestamptz(3)
+  completedAt    DateTime?     @map("completed_at") @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order        Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  orderPayment OrderPayment @relation(fields: [tenantId, orderPaymentId], references: [tenantId, id], onDelete: Restrict)
+  orderReturn  OrderReturn? @relation(fields: [tenantId, orderReturnId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, orderId])
+  @@index([tenantId, orderPaymentId])
+  @@index([status, checkedAt])
+  @@map("refunds")
+}
+
+/// Verified messages from payment providers, one row per distinct message.
+model WebhookEvent {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  provider    PaymentProvider
+  paymentId   String          @map("payment_id") @db.Uuid
+  type        String          @db.VarChar(40)
+  payload     Json
+  payloadHash String          @map("payload_hash") @db.Char(64)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payment Payment @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([paymentId, payloadHash])
+  @@map("webhook_events")
+}
+
+// ───────────────────────────── Shipping & returns ─────────────────────────────
+
+enum Courier {
+  STEADFAST
+  /// Any other courier or the store's own rider: staff enter the tracking number.
+  OTHER
+}
+
+enum ShipmentStatus {
+  /// Saved, but the courier has not confirmed the booking.
+  BOOKING
+  BOOKED
+  IN_TRANSIT
+  PARTLY_DELIVERED
+  DELIVERED
+  /// Not delivered: the parcel comes back.
+  RETURNED
+  CANCELLED
+  /// The courier did not accept the booking.
+  REFUSED
+}
+
+/// The business's own account at a courier.
+model CourierAccount {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  courier         Courier
+  isEnabled       Boolean  @default(false) @map("is_enabled")
+  /// AES-256-GCM, bound to this tenant and courier.
+  secretEncrypted String   @map("secret_encrypted")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, courier])
+  @@map("courier_accounts")
+}
+
+/// One parcel with the whole order. An order has at most one that is not over yet.
+model Shipment {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  orderId        String         @map("order_id") @db.Uuid
+  courier        Courier
+  courierName    String         @map("courier_name") @db.VarChar(60)
+  status         ShipmentStatus @default(BOOKING)
+  /// Our name for the parcel at the courier.
+  reference      String         @unique @db.VarChar(40)
+  trackingNumber String?        @map("tracking_number") @db.VarChar(100)
+  trackingUrl    String?        @map("tracking_url") @db.VarChar(500)
+  /// What the courier collects from the customer.
+  codAmount      Decimal        @map("cod_amount") @db.Decimal(19, 4)
+  /// The courier's own word for the status.
+  courierStatus  String?        @map("courier_status") @db.VarChar(60)
+  note           String?        @db.VarChar(500)
+  createdById    String         @map("created_by_id") @db.Uuid
+  checkedAt      DateTime?      @map("checked_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order  Order           @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  events ShipmentEvent[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@index([tenantId, status, createdAt])
+  @@index([courier, status, checkedAt])
+  @@map("shipments")
+}
+
+/// Append-only history of a parcel.
+model ShipmentEvent {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  shipmentId    String         @map("shipment_id") @db.Uuid
+  status        ShipmentStatus
+  courierStatus String?        @map("courier_status") @db.VarChar(60)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shipment Shipment @relation(fields: [tenantId, shipmentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, shipmentId])
+  @@map("shipment_events")
+}
+
+enum OrderReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  /// The goods are back and were inspected.
+  RECEIVED
+  CANCELLED
+}
+
+enum OrderReturnReason {
+  DAMAGED
+  WRONG_ITEM
+  NOT_AS_DESCRIBED
+  CHANGED_MIND
+  NOT_DELIVERED
+  OTHER
+}
+
+/// Goods that a customer sends back, or a parcel that was not delivered.
+model OrderReturn {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  tenantId      String            @map("tenant_id") @db.Uuid
+  number        String            @db.VarChar(30)
+  orderId       String            @map("order_id") @db.Uuid
+  status        OrderReturnStatus
+  reason        OrderReturnReason
+  /// Written by whoever asked for the return.
+  note          String?           @db.VarChar(500)
+  /// The store's answer, which the customer can read.
+  reply         String?           @db.VarChar(500)
+  /// Staff member; null when the customer asked for it.
+  requestedById String?           @map("requested_by_id") @db.Uuid
+  decidedById   String?           @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime?         @map("decided_at") @db.Timestamptz(3)
+  receivedById  String?           @map("received_by_id") @db.Uuid
+  receivedAt    DateTime?         @map("received_at") @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order   Order             @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  items   OrderReturnItem[]
+  refunds Refund[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@index([tenantId, status, createdAt])
+  @@map("order_returns")
+}
+
+/// restocked + discarded = what really arrived, at most `quantity`.
+model OrderReturnItem {
+  id                String @id @default(uuid(7)) @db.Uuid
+  tenantId          String @map("tenant_id") @db.Uuid
+  orderReturnId     String @map("order_return_id") @db.Uuid
+  orderItemId       String @map("order_item_id") @db.Uuid
+  quantity          Int
+  restockedQuantity Int    @default(0) @map("restocked_quantity")
+  discardedQuantity Int    @default(0) @map("discarded_quantity")
+
+  orderReturn OrderReturn @relation(fields: [tenantId, orderReturnId], references: [tenantId, id], onDelete: Restrict)
+  orderItem   OrderItem   @relation(fields: [tenantId, orderItemId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([orderReturnId, orderItemId])
+  @@index([tenantId, orderItemId])
+  @@map("order_return_items")
 }
 
 // ───────────────────────────── Audit & operations ─────────────────────────────

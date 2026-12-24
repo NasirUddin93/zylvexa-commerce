@@ -9,6 +9,8 @@
     "start:worker": "node dist/worker.js",
     "dev": "nest start --watch",
     "dev:worker": "nest start --watch --entryFile worker",
+    "dev:fake-payments": "ts-node test/fake-sslcommerz.ts",
+    "dev:fake-courier": "ts-node test/fake-steadfast.ts",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest",

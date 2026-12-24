@@ -4,6 +4,8 @@ export const QUEUES = {
   NOTIFICATION: 'notification-queue',
   INVENTORY_ALERT: 'inventory-alert-queue',
   MAINTENANCE: 'maintenance-queue',
+  PAYMENTS: 'payments-queue',
+  SHIPPING: 'shipping-queue',
   DEAD_LETTER: 'dead-letter-queue',
 } as const;
 

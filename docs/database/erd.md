@@ -1,4 +1,4 @@
-# Entity relationships (Phases 0–5)
+# Entity relationships (Phases 0–6)
 
 ```mermaid
 erDiagram
@@ -61,6 +61,20 @@ erDiagram
   Order ||--|| OrderAddress : "delivered to"
   Order ||--o{ OrderStatusHistory : records
   Order ||--o{ OrderPayment : "paid by"
+  Tenant ||--o{ PaymentAccount : "is paid through"
+  Order ||--o{ Payment : "is tried to pay with"
+  Payment ||--o| OrderPayment : brings
+  Payment ||--o{ WebhookEvent : "reported by"
+  Order ||--o{ Refund : "gives back"
+  OrderPayment ||--o{ Refund : "refunded by"
+  Tenant ||--o{ DeliveryZone : "charges by"
+  Tenant ||--o{ CourierAccount : "books with"
+  Order ||--o{ Shipment : "sent as"
+  Shipment ||--o{ ShipmentEvent : records
+  Order ||--o{ OrderReturn : "comes back as"
+  OrderReturn ||--o{ OrderReturnItem : has
+  OrderItem ||--o{ OrderReturnItem : "returned as"
+  OrderReturn ||--o{ Refund : "refunded by"
   ProductVariant ||--o{ OrderItem : "ordered as"
   Tenant ||--o{ AuditLog : records
   Tenant ||--o{ OutboxEvent : emits

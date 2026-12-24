@@ -587,6 +587,7 @@ describe('Online orders (e2e)', () => {
       expect(Object.keys(found.body.data).sort()).toEqual([
         'createdAt',
         'number',
+        'shipment',
         'status',
         'timeline',
       ]);
