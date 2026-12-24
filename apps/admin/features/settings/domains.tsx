@@ -41,6 +41,10 @@ export function DomainSettings({ storeHost }: { storeHost: string }) {
     mutationFn: (id: string) => api.post(`${PATH}/${id}/verify`),
     onSuccess: refresh,
   });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`${PATH}/${id}`),
+    onSuccess: refresh,
+  });
   const submit = useSingleFlight(add.mutateAsync);
 
   return (
@@ -54,6 +58,7 @@ export function DomainSettings({ storeHost }: { storeHost: string }) {
       <CardContent className="space-y-4">
         {domains.isLoading ? <LoadingState /> : null}
         {domains.error ? <ErrorState message={errorMessage(domains.error)} /> : null}
+        {remove.error ? <ErrorState message={errorMessage(remove.error)} /> : null}
         {domains.data?.map((d) => (
           <div key={d.id} className="space-y-3 rounded-md border border-slate-200 p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -63,6 +68,19 @@ export function DomainSettings({ storeHost }: { storeHost: string }) {
               ) : (
                 <Badge variant="warning">Not verified</Badge>
               )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                disabled={remove.isPending}
+                aria-label={`Remove ${d.domain}`}
+                onClick={() => {
+                  const text = `Remove ${d.domain}? The online store can no longer be opened there. ${storeHost} keeps working.`;
+                  if (window.confirm(text)) remove.mutate(d.id);
+                }}
+              >
+                Remove
+              </Button>
             </div>
             {d.verifiedAt ? null : (
               <>

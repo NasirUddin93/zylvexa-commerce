@@ -6,17 +6,16 @@ import { Badge, Button, cn, LoadingState, Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
+import { SubscriptionBanner } from '@/components/subscription-banner';
 import { useMe } from '@/hooks/use-me';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
 interface NavItem {
   label: string;
-  href?: string;
+  href: string;
   /** Shown to people who have any of these. */
   permission?: PermissionKey | PermissionKey[];
-  /** Planned module, not yet built (shown disabled). */
-  phase?: number;
 }
 
 const NAV: NavItem[] = [
@@ -42,7 +41,7 @@ const NAV: NavItem[] = [
   { label: 'Roles & Permissions', href: '/roles', permission: PERMISSIONS.ROLES_READ },
   { label: 'Audit log', href: '/audit-logs', permission: PERMISSIONS.AUDIT_READ },
   { label: 'Settings', href: '/settings' },
-  { label: 'Subscription', permission: PERMISSIONS.SUBSCRIPTION_MANAGE, phase: 7 },
+  { label: 'Subscription', href: '/subscription', permission: PERMISSIONS.SUBSCRIPTION_MANAGE },
 ];
 
 export function DashboardShell({ children }: { children: ReactNode }) {
@@ -55,12 +54,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isLoading || !me) return;
+    // Links in emails say which business they are about.
+    const url = new URL(window.location.href);
+    const wanted = url.searchParams.get('business');
+    if (wanted) {
+      url.searchParams.delete('business');
+      window.history.replaceState(null, '', url);
+      if (wanted !== tenantId && me.tenants.some((t) => t.id === wanted)) {
+        setTenantId(wanted);
+        void queryClient.invalidateQueries();
+        return;
+      }
+    }
     // No (or no longer valid) business selection → choose one.
     if (!tenantId || !me.activeTenant) {
       if (me.tenants.length === 1) setTenantId(me.tenants[0].id);
       else router.replace('/select-business');
     }
-  }, [isLoading, me, tenantId, setTenantId, router]);
+  }, [isLoading, me, tenantId, setTenantId, router, queryClient]);
 
   if (isLoading || !me?.activeTenant) return <LoadingState label="Loading your business…" />;
   const perms = new Set(me.activeTenant.permissions);
@@ -77,30 +88,19 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const nav = (
     <nav aria-label="Main" className="space-y-0.5 p-3">
-      {visible.map((item) =>
-        item.href ? (
-          <Link
-            key={item.label}
-            href={item.href}
-            aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
-            className={cn(
-              'block rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100',
-              pathname.startsWith(item.href) && 'bg-slate-900 text-white hover:bg-slate-900',
-            )}
-          >
-            {item.label}
-          </Link>
-        ) : (
-          <span
-            key={item.label}
-            className="flex items-center justify-between px-3 py-1.5 text-sm text-slate-400"
-            aria-disabled="true"
-          >
-            {item.label}
-            <Badge className="text-[10px]">Phase {item.phase}</Badge>
-          </span>
-        ),
-      )}
+      {visible.map((item) => (
+        <Link
+          key={item.label}
+          href={item.href}
+          aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+          className={cn(
+            'block rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100',
+            pathname.startsWith(item.href) && 'bg-slate-900 text-white hover:bg-slate-900',
+          )}
+        >
+          {item.label}
+        </Link>
+      ))}
     </nav>
   );
 
@@ -167,6 +167,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {nav}
           </div>
         ) : null}
+        <SubscriptionBanner tenant={me.activeTenant} />
         <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
       </div>
     </div>
