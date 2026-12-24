@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PERMISSIONS, type ProductDto } from '@zylvexa/contracts';
+import { PERMISSIONS, PRODUCT_STATUSES, type ProductDto } from '@zylvexa/contracts';
 import { formatMoney } from '@zylvexa/shared-utils';
 import {
   Badge,
@@ -11,6 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  Select,
   Table,
   TBody,
   TD,
@@ -18,29 +19,26 @@ import {
   THead,
   TR,
 } from '@zylvexa/ui';
+import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { CreateProductForm } from '@/features/products/create-product-form';
+import { STATUS_VARIANT } from '@/features/products/shared';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
-
-const statusVariant = {
-  ACTIVE: 'success',
-  DRAFT: 'secondary',
-  INACTIVE: 'warning',
-  ARCHIVED: 'danger',
-} as const;
+import { humanize } from '@/lib/format';
 
 export default function ProductsPage() {
   const can = useCan();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
   const [creating, setCreating] = useState(false);
   const query = useQuery({
-    queryKey: ['products', page, search],
-    queryFn: () => api.list<ProductDto>('/products', { page, search }),
+    queryKey: ['products', page, search, status],
+    queryFn: () => api.list<ProductDto>('/products', { page, search, status }),
     placeholderData: keepPreviousData,
   });
   const archive = useMutation({
@@ -61,7 +59,7 @@ export default function ProductsPage() {
       />
       {creating ? <CreateProductForm onDone={() => setCreating(false)} /> : null}
       <Card>
-        <div className="border-b border-slate-100 p-3">
+        <div className="flex flex-wrap gap-3 border-b border-slate-100 p-3">
           <Input
             aria-label="Search products"
             placeholder="Search by name, SKU or barcode"
@@ -72,6 +70,19 @@ export default function ProductsPage() {
               setPage(1);
             }}
           />
+          <Select
+            aria-label="Status"
+            className="w-44"
+            value={status}
+            onChange={(e) => (setStatus(e.target.value), setPage(1))}
+          >
+            <option value="">All except archived</option>
+            {PRODUCT_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {humanize(s)}
+              </option>
+            ))}
+          </Select>
         </div>
         {archive.error ? <ErrorState message={errorMessage(archive.error)} /> : null}
         {query.isLoading ? (
@@ -100,14 +111,18 @@ export default function ProductsPage() {
             <TBody>
               {query.data.items.map((p) => (
                 <TR key={p.id}>
-                  <TD className="font-medium text-slate-900">{p.name}</TD>
+                  <TD className="font-medium text-slate-900">
+                    <Link className="hover:underline" href={`/products/${p.id}`}>
+                      {p.name}
+                    </Link>
+                  </TD>
                   <TD className="font-mono text-xs">{p.variants.map((v) => v.sku).join(', ')}</TD>
                   <TD>
                     {p.variants[0] ? formatMoney(p.variants[0].price, p.variants[0].currency) : '—'}
                   </TD>
                   <TD>{p.category?.name ?? '—'}</TD>
                   <TD>
-                    <Badge variant={statusVariant[p.status]}>{p.status}</Badge>
+                    <Badge variant={STATUS_VARIANT[p.status]}>{p.status}</Badge>
                   </TD>
                   <TD className="text-right">
                     {can(PERMISSIONS.PRODUCTS_DELETE) && p.status !== 'ARCHIVED' ? (

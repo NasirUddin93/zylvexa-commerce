@@ -31,7 +31,7 @@ const NAV: NavItem[] = [
   { label: 'Returns', href: '/returns', permission: PERMISSIONS.ORDERS_READ },
   { label: 'Customers', href: '/customers', permission: PERMISSIONS.CUSTOMERS_READ },
   { label: 'Products', href: '/products', permission: PERMISSIONS.PRODUCTS_READ },
-  { label: 'Categories', href: '/categories', permission: PERMISSIONS.PRODUCTS_READ },
+  { label: 'Categories & brands', href: '/categories', permission: PERMISSIONS.PRODUCTS_READ },
   { label: 'Inventory', href: '/inventory', permission: PERMISSIONS.INVENTORY_READ },
   { label: 'Warehouses', href: '/warehouses', permission: PERMISSIONS.WAREHOUSES_READ },
   { label: 'Branches', href: '/branches', permission: PERMISSIONS.BRANCHES_READ },

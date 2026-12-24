@@ -2,31 +2,22 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type BranchDto, PERMISSIONS, type WarehouseDto } from '@zylvexa/contracts';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  ErrorState,
-  Input,
-  LoadingState,
-  Select,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@zylvexa/ui';
+import { Badge, Button, Card, ErrorState, LoadingState } from '@zylvexa/ui';
 import { useState } from 'react';
+import { DataTable } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
+import { WarehouseLocations } from '@/features/warehouses/locations';
+import { WarehouseForm } from '@/features/warehouses/warehouse-form';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
 
+type Mode = { kind: 'new' } | { kind: 'edit' | 'locations'; warehouse: WarehouseDto };
+
 export default function WarehousesPage() {
-  const can = useCan();
+  const canManage = useCan()(PERMISSIONS.WAREHOUSES_MANAGE);
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ branchId: '', name: '', code: '' });
+  const [mode, setMode] = useState<Mode | null>(null);
+  const close = () => setMode(null);
   const warehouses = useQuery({
     queryKey: ['warehouses'],
     queryFn: () => api.get<WarehouseDto[]>('/warehouses'),
@@ -35,94 +26,94 @@ export default function WarehousesPage() {
     queryKey: ['branches'],
     queryFn: () => api.get<BranchDto[]>('/branches'),
   });
-  const create = useMutation({
-    mutationFn: () => api.post('/warehouses', form),
-    onSuccess: () => (
-      setForm({ branchId: '', name: '', code: '' }),
-      queryClient.invalidateQueries({ queryKey: ['warehouses'] })
-    ),
+  const setActive = useMutation({
+    mutationFn: (w: WarehouseDto) => api.patch(`/warehouses/${w.id}`, { isActive: !w.isActive }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['warehouses'] }),
   });
+  const toggle = (w: WarehouseDto) => {
+    const warning = `Deactivate ${w.name}? No register can be opened there, and if it supplies the online store, the store stops taking orders. Its stock stays.`;
+    if (!w.isActive || confirm(warning)) setActive.mutate(w);
+  };
   const branchName = new Map(branches.data?.map((b) => [b.id, b.name]));
+  const error = warehouses.error ?? setActive.error;
 
   return (
     <>
-      <PageHeader title="Warehouses" />
-      {can(PERMISSIONS.WAREHOUSES_MANAGE) ? (
-        <Card className="mb-6">
-          <CardContent className="pt-5">
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => (e.preventDefault(), create.mutate())}
-            >
-              <Select
-                aria-label="Branch"
-                required
-                className="max-w-xs"
-                value={form.branchId}
-                onChange={(e) => setForm({ ...form, branchId: e.target.value })}
-              >
-                <option value="">Branch…</option>
-                {branches.data?.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
-              <Input
-                aria-label="Warehouse name"
-                placeholder="Name"
-                required
-                className="max-w-xs"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-              <Input
-                aria-label="Warehouse code"
-                placeholder="Code"
-                required
-                className="max-w-40"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
-              />
-              <Button type="submit" disabled={create.isPending}>
-                Add warehouse
-              </Button>
-            </form>
-            {create.error ? (
-              <div className="mt-3">
-                <ErrorState message={errorMessage(create.error)} />
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+      <PageHeader
+        title="Warehouses"
+        actions={
+          canManage && !mode ? (
+            <Button onClick={() => setMode({ kind: 'new' })}>New warehouse</Button>
+          ) : null
+        }
+      />
+      {mode?.kind === 'locations' ? (
+        <WarehouseLocations
+          key={mode.warehouse.id}
+          warehouse={mode.warehouse}
+          canManage={canManage}
+          onClose={close}
+        />
+      ) : mode ? (
+        <WarehouseForm
+          key={mode.kind === 'edit' ? mode.warehouse.id : 'new'}
+          warehouse={mode.kind === 'edit' ? mode.warehouse : undefined}
+          onDone={close}
+        />
       ) : null}
       <Card>
-        {warehouses.isLoading ? (
-          <LoadingState />
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH>Code</TH>
-                <TH>Branch</TH>
-                <TH>Status</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {warehouses.data?.map((w) => (
-                <TR key={w.id}>
-                  <TD className="font-medium">{w.name}</TD>
-                  <TD className="font-mono text-xs">{w.code}</TD>
-                  <TD>{branchName.get(w.branchId) ?? '—'}</TD>
-                  <TD>
-                    {w.isActive ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>}
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
+        {error ? <ErrorState message={errorMessage(error)} /> : null}
+        {warehouses.isLoading ? <LoadingState /> : null}
+        {warehouses.data ? (
+          <DataTable
+            rows={warehouses.data}
+            rowKey={(w) => w.id}
+            columns={[
+              { header: 'Name', cell: (w) => <span className="font-medium">{w.name}</span> },
+              { header: 'Code', cell: (w) => <span className="font-mono text-xs">{w.code}</span> },
+              { header: 'Branch', cell: (w) => branchName.get(w.branchId) ?? '—' },
+              {
+                header: 'Status',
+                cell: (w) =>
+                  w.isActive ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>,
+              },
+              {
+                header: '',
+                right: true,
+                cell: (w) => (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setMode({ kind: 'locations', warehouse: w })}
+                    >
+                      Locations
+                    </Button>
+                    {canManage ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setMode({ kind: 'edit', warehouse: w })}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={setActive.isPending}
+                          onClick={() => toggle(w)}
+                        >
+                          {w.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      </>
+                    ) : null}
+                  </>
+                ),
+              },
+            ]}
+          />
+        ) : null}
       </Card>
     </>
   );

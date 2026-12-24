@@ -2,119 +2,90 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type BranchDto, PERMISSIONS } from '@zylvexa/contracts';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  ErrorState,
-  Input,
-  LoadingState,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@zylvexa/ui';
+import { Badge, Button, Card, ErrorState, LoadingState } from '@zylvexa/ui';
 import { useState } from 'react';
+import { DataTable } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
+import { BranchForm } from '@/features/branches/branch-form';
 import { useCan } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
 
 export default function BranchesPage() {
-  const can = useCan();
+  const canManage = useCan()(PERMISSIONS.BRANCHES_MANAGE);
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ name: '', code: '', address: '' });
+  const [editing, setEditing] = useState<BranchDto | 'new' | null>(null);
   const branches = useQuery({
     queryKey: ['branches'],
     queryFn: () => api.get<BranchDto[]>('/branches'),
   });
-  const create = useMutation({
-    mutationFn: () =>
-      api.post('/branches', {
-        name: form.name,
-        code: form.code,
-        address: form.address || undefined,
-      }),
-    onSuccess: () => (
-      setForm({ name: '', code: '', address: '' }),
-      queryClient.invalidateQueries({ queryKey: ['branches'] })
-    ),
+  const setActive = useMutation({
+    mutationFn: (b: BranchDto) => api.patch(`/branches/${b.id}`, { isActive: !b.isActive }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['branches'] }),
   });
+  const toggle = (b: BranchDto) => {
+    const warning = `Mark ${b.name} as inactive? Its warehouses keep working until you deactivate them too.`;
+    if (!b.isActive || confirm(warning)) setActive.mutate(b);
+  };
+  const error = branches.error ?? setActive.error;
 
   return (
     <>
-      <PageHeader title="Branches" description="You only see branches you have access to" />
-      {can(PERMISSIONS.BRANCHES_MANAGE) ? (
-        <Card className="mb-6">
-          <CardContent className="pt-5">
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => (e.preventDefault(), create.mutate())}
-            >
-              <Input
-                aria-label="Branch name"
-                placeholder="Name"
-                required
-                className="max-w-xs"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-              <Input
-                aria-label="Branch code"
-                placeholder="Code (e.g. DHK-01)"
-                required
-                className="max-w-40"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
-              />
-              <Input
-                aria-label="Address"
-                placeholder="Address"
-                className="max-w-sm"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-              />
-              <Button type="submit" disabled={create.isPending}>
-                Add branch
-              </Button>
-            </form>
-            {create.error ? (
-              <div className="mt-3">
-                <ErrorState message={errorMessage(create.error)} />
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+      <PageHeader
+        title="Branches"
+        description="You only see branches you have access to"
+        actions={
+          canManage && !editing ? (
+            <Button onClick={() => setEditing('new')}>New branch</Button>
+          ) : null
+        }
+      />
+      {editing ? (
+        <BranchForm
+          key={editing === 'new' ? 'new' : editing.id}
+          branch={editing === 'new' ? undefined : editing}
+          onDone={() => setEditing(null)}
+        />
       ) : null}
       <Card>
-        {branches.isLoading ? (
-          <LoadingState />
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH>Code</TH>
-                <TH>Address</TH>
-                <TH>Status</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {branches.data?.map((b) => (
-                <TR key={b.id}>
-                  <TD className="font-medium">{b.name}</TD>
-                  <TD className="font-mono text-xs">{b.code}</TD>
-                  <TD>{b.address ?? '—'}</TD>
-                  <TD>
-                    {b.isActive ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>}
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
+        {error ? <ErrorState message={errorMessage(error)} /> : null}
+        {branches.isLoading ? <LoadingState /> : null}
+        {branches.data ? (
+          <DataTable
+            rows={branches.data}
+            rowKey={(b) => b.id}
+            columns={[
+              { header: 'Name', cell: (b) => <span className="font-medium">{b.name}</span> },
+              { header: 'Code', cell: (b) => <span className="font-mono text-xs">{b.code}</span> },
+              { header: 'Phone', cell: (b) => b.phone || '—' },
+              { header: 'Address', cell: (b) => b.address || '—' },
+              {
+                header: 'Status',
+                cell: (b) =>
+                  b.isActive ? <Badge variant="success">Active</Badge> : <Badge>Inactive</Badge>,
+              },
+              {
+                header: '',
+                right: true,
+                cell: (b) =>
+                  canManage ? (
+                    <>
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(b)}>
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={setActive.isPending}
+                        onClick={() => toggle(b)}
+                      >
+                        {b.isActive ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </>
+                  ) : null,
+              },
+            ]}
+          />
+        ) : null}
       </Card>
     </>
   );

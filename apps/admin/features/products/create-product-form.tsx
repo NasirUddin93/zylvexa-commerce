@@ -2,7 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type BrandDto, type CategoryDto, PRODUCT_STATUSES } from '@zylvexa/contracts';
+import {
+  type BrandDto,
+  type CategoryDto,
+  PRODUCT_STATUSES,
+  type ProductDto,
+} from '@zylvexa/contracts';
 import {
   Button,
   Card,
@@ -15,21 +20,21 @@ import {
   Select,
   Textarea,
 } from '@zylvexa/ui';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { api, errorMessage } from '@/lib/api-client';
-
-const money = z
-  .string()
-  .trim()
-  .regex(/^\d{1,15}(\.\d{1,4})?$/, 'Use a number like 1250.00');
+import { money, taxRate } from './shared';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Required').max(200),
   description: z.string().max(20000).optional(),
   status: z.enum(PRODUCT_STATUSES),
   categoryId: z.string().optional(),
-  taxRate: z.string().regex(/^\d{1,3}(\.\d{1,4})?$/, 'Percent, e.g. 15'),
+  brandId: z.string().optional(),
+  taxRate,
+  trackInventory: z.boolean(),
   sku: z.string().trim().min(1, 'Required').max(64),
   barcode: z.string().trim().max(64).optional(),
   price: money,
@@ -39,24 +44,33 @@ const schema = z.object({
 type Values = z.input<typeof schema>;
 
 export function CreateProductForm({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const categories = useQuery({
     queryKey: ['categories'],
     queryFn: () => api.get<CategoryDto[]>('/categories'),
   });
-  useQuery({ queryKey: ['brands'], queryFn: () => api.get<BrandDto[]>('/brands') });
+  const brands = useQuery({ queryKey: ['brands'], queryFn: () => api.get<BrandDto[]>('/brands') });
   const { register, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { status: 'ACTIVE', taxRate: '0', costPrice: '0', lowStockThreshold: 0 },
+    defaultValues: {
+      status: 'ACTIVE',
+      taxRate: '0',
+      costPrice: '0',
+      lowStockThreshold: 0,
+      trackInventory: true,
+    },
   });
   const mutation = useMutation({
     mutationFn: (v: z.output<typeof schema>) =>
-      api.post('/products', {
+      api.post<ProductDto>('/products', {
         name: v.name,
         description: v.description || undefined,
         status: v.status,
         categoryId: v.categoryId || undefined,
+        brandId: v.brandId || undefined,
         taxRate: v.taxRate,
+        trackInventory: v.trackInventory,
         variants: [
           {
             sku: v.sku,
@@ -68,11 +82,13 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
           },
         ],
       }),
-    onSuccess: async () => {
+    onSuccess: async (product) => {
       await queryClient.invalidateQueries({ queryKey: ['products'] });
-      onDone();
+      // More variants and images are added there.
+      router.push(`/products/${product.id}`);
     },
   });
+  const submit = useSingleFlight(mutation.mutateAsync);
 
   return (
     <Card className="mb-6">
@@ -82,7 +98,7 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
       <CardContent>
         <form
           className="grid gap-4 md:grid-cols-3"
-          onSubmit={handleSubmit((v) => mutation.mutate(schema.parse(v)))}
+          onSubmit={handleSubmit((v) => submit(schema.parse(v)))}
           noValidate
         >
           {mutation.error ? (
@@ -99,6 +115,16 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
               {categories.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Brand" htmlFor="brandId">
+            <Select id="brandId" {...register('brandId')}>
+              <option value="">— None —</option>
+              {brands.data?.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
                 </option>
               ))}
             </Select>
@@ -142,6 +168,10 @@ export function CreateProductForm({ onDone }: { onDone: () => void }) {
               <Textarea id="description" {...register('description')} />
             </Field>
           </div>
+          <label className="flex items-center gap-2 text-sm md:col-span-3">
+            <input type="checkbox" {...register('trackInventory')} />
+            Count the stock of this product. Switch it off for services; it cannot be changed later.
+          </label>
           <div className="flex gap-2 md:col-span-3">
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? 'Saving…' : 'Create product'}

@@ -21,6 +21,7 @@ import {
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { InviteForm } from '@/features/employees/invite-form';
+import { MemberForm } from '@/features/employees/member-form';
 import { useCan, useMe } from '@/hooks/use-me';
 import { api, errorMessage } from '@/lib/api-client';
 
@@ -34,11 +35,13 @@ export default function EmployeesPage() {
   const can = useCan();
   const { data: me } = useMe();
   const queryClient = useQueryClient();
-  const [inviting, setInviting] = useState(false);
+  /** 'new' invites someone; otherwise the id of the member being changed. */
+  const [editing, setEditing] = useState<string | null>(null);
   const members = useQuery({
     queryKey: ['members'],
     queryFn: () => api.get<MemberDto[]>('/members'),
   });
+  const member = members.data?.find((m) => m.id === editing);
   const invitations = useQuery({
     queryKey: ['invitations'],
     queryFn: () => api.get<InvitationDto[]>('/invitations'),
@@ -58,12 +61,15 @@ export default function EmployeesPage() {
       <PageHeader
         title="Employees"
         actions={
-          can(PERMISSIONS.MEMBERS_INVITE) && !inviting ? (
-            <Button onClick={() => setInviting(true)}>Invite employee</Button>
+          can(PERMISSIONS.MEMBERS_INVITE) && !editing ? (
+            <Button onClick={() => setEditing('new')}>Invite employee</Button>
           ) : null
         }
       />
-      {inviting ? <InviteForm onDone={() => setInviting(false)} /> : null}
+      {editing === 'new' ? <InviteForm onDone={() => setEditing(null)} /> : null}
+      {member ? (
+        <MemberForm key={member.id} member={member} onDone={() => setEditing(null)} />
+      ) : null}
       {setStatus.error ? (
         <div className="mb-3">
           <ErrorState message={errorMessage(setStatus.error)} />
@@ -98,20 +104,32 @@ export default function EmployeesPage() {
                   <TD>
                     <Badge variant={m.status === 'ACTIVE' ? 'success' : 'danger'}>{m.status}</Badge>
                   </TD>
-                  <TD className="text-right">
+                  <TD className="whitespace-nowrap text-right">
                     {can(PERMISSIONS.MEMBERS_MANAGE) && m.userId !== me?.user.id ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setStatus.mutate({
-                            id: m.id,
-                            status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
-                          })
-                        }
-                      >
-                        {m.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditing(m.id);
+                            window.scrollTo({ top: 0 });
+                          }}
+                        >
+                          Change access
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setStatus.mutate({
+                              id: m.id,
+                              status: m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                            })
+                          }
+                        >
+                          {m.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
+                        </Button>
+                      </>
                     ) : null}
                   </TD>
                 </TR>

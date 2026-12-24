@@ -38,8 +38,8 @@ interface QuantityLine {
   max: number;
 }
 
-/** Shared by receiving and returning: one quantity per line, limited to what is left. */
-function QuantityForm({
+/** Shared by everything that receives or returns: one quantity per line, limited to what is left. */
+export function QuantityForm({
   title,
   description,
   maxLabel,
@@ -59,8 +59,9 @@ function QuantityForm({
   prefill: boolean;
   submitLabel: string;
   path: string;
-  extra: Record<string, unknown>;
-  children: ReactNode;
+  /** Sent along with the quantities. */
+  extra?: Record<string, unknown>;
+  children?: ReactNode;
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();

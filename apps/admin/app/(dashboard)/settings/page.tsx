@@ -16,6 +16,7 @@ import {
 } from '@zylvexa/ui';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
+import { DomainSettings } from '@/features/settings/domains';
 import { OnlineStoreSettings } from '@/features/settings/online-store';
 import { CourierAccountSettings } from '@/features/settings/courier-account';
 import { PaymentAccountSettings } from '@/features/settings/payment-account';
@@ -92,6 +93,7 @@ export default function SettingsPage() {
       {can(PERMISSIONS.TENANT_MANAGE) ? (
         <>
           <OnlineStoreSettings />
+          <DomainSettings storeHost={storeHost} />
           <PaymentAccountSettings />
           <CourierAccountSettings />
         </>
