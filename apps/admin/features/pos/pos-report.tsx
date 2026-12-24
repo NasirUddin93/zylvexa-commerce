@@ -1,7 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { type PosSalesReportDto, type WarehouseDto } from '@zylvexa/contracts';
+import { POS_PAYMENT_METHODS, type PosSalesReportDto, type WarehouseDto } from '@zylvexa/contracts';
 import { formatMoney } from '@zylvexa/shared-utils';
 import {
   Card,
@@ -80,6 +80,14 @@ export function PosReport() {
                   { label: 'Subtotal', value: t.subtotal },
                   { label: 'Discounts', value: t.discountTotal },
                   { label: 'Tax', value: t.taxTotal },
+                  ...(t.returns.returnCount
+                    ? [
+                        {
+                          label: `Given back (${t.returns.returnCount} ${t.returns.returnCount === 1 ? 'return' : 'returns'})`,
+                          value: t.returns.total,
+                        },
+                      ]
+                    : []),
                 ].map((s) => (
                   <Card key={s.label}>
                     <CardContent className="pt-5">
@@ -100,19 +108,27 @@ export function PosReport() {
                     <TR>
                       <TH>Method</TH>
                       <TH className="text-right">Payments</TH>
-                      <TH className="text-right">Amount</TH>
+                      <TH className="text-right">Received</TH>
+                      <TH className="text-right">Given back</TH>
                     </TR>
                   </THead>
                   <TBody>
-                    {t.payments.map((p) => (
-                      <TR key={p.method}>
-                        <TD className="font-medium">{humanize(p.method)}</TD>
-                        <TD className="text-right tabular-nums">{p.count}</TD>
-                        <TD className="whitespace-nowrap text-right tabular-nums">
-                          {formatMoney(p.amount, t.currency)}
-                        </TD>
-                      </TR>
-                    ))}
+                    {POS_PAYMENT_METHODS.map((method) => {
+                      const paid = t.payments.find((p) => p.method === method);
+                      const back = t.returns.refunds.find((r) => r.method === method);
+                      return paid || back ? (
+                        <TR key={method}>
+                          <TD className="font-medium">{humanize(method)}</TD>
+                          <TD className="text-right tabular-nums">{paid?.count ?? 0}</TD>
+                          <TD className="whitespace-nowrap text-right tabular-nums">
+                            {formatMoney(paid?.amount ?? '0', t.currency)}
+                          </TD>
+                          <TD className="whitespace-nowrap text-right tabular-nums">
+                            {formatMoney(back?.amount ?? '0', t.currency)}
+                          </TD>
+                        </TR>
+                      ) : null;
+                    })}
                   </TBody>
                 </Table>
               </Card>

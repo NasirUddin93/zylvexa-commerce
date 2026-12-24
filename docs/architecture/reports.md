@@ -30,7 +30,7 @@ adds up its rows, so their totals always agree.
 | POS sale                                  | revenue and cost                                                                  |
 | Online order **shipped**                  | revenue, delivery fee and cost: the goods leave the stock ledger at the same time |
 | Delivery failed                           | the revenue is taken back; the cost stays until the goods are back in stock       |
-| Return received                           | less revenue for all goods; less cost only for those put back into stock          |
+| Return received, online or at the counter | less revenue for all goods; less cost only for those put back into stock          |
 | Refund beyond the value of returned goods | less revenue, e.g. a refunded delivery fee or goodwill                            |
 
 - **Revenue** = gross sales − discounts − returns + delivery fees − other refunds. Tax is separate.

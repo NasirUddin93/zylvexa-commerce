@@ -421,6 +421,13 @@ export interface PosSalesTotalsDto {
   total: DecimalString;
 }
 
+/** Goods taken back and the money given back for them. */
+export interface PosReturnTotalsDto {
+  returnCount: number;
+  total: DecimalString;
+  refunds: PosPaymentTotalDto[];
+}
+
 export interface PosSessionDto {
   id: string;
   number: string;
@@ -459,9 +466,12 @@ export interface PosSessionSummaryDto {
   session: PosSessionDto;
   sales: PosSalesTotalsDto;
   payments: PosPaymentTotalDto[];
+  /** Returns paid from this drawer, also of goods sold in another session. */
+  returns: PosReturnTotalsDto;
   cash: {
     opening: DecimalString;
     sales: DecimalString;
+    refunds: DecimalString;
     cashIn: DecimalString;
     cashOut: DecimalString;
     expected: DecimalString;
@@ -496,6 +506,7 @@ export interface PosSaleItemDto {
   subtotal: DecimalString;
   discountTotal: DecimalString;
   taxTotal: DecimalString;
+  returnedQuantity: number;
 }
 
 export interface PosPaymentDto {
@@ -506,7 +517,34 @@ export interface PosPaymentDto {
   reference: string | null;
 }
 
-/** total = subtotal − discountTotal + taxTotal */
+/** Goods of a sale that came back to the counter. A return is never changed afterwards. */
+export interface PosReturnDto {
+  id: string;
+  number: string;
+  /** The session whose drawer paid. */
+  sessionId: string;
+  reason: OrderReturnReason;
+  /** Internal; not on the receipt. */
+  note: string | null;
+  /** Before tax. */
+  netTotal: DecimalString;
+  taxTotal: DecimalString;
+  total: DecimalString;
+  refundMethod: PosPaymentMethod;
+  refundReference: string | null;
+  createdByName: string;
+  createdAt: string;
+  items: {
+    variantId: string;
+    /** Units back in stock. */
+    restocked: number;
+    /** Units that cannot be sold again. */
+    discarded: number;
+    total: DecimalString;
+  }[];
+}
+
+/** total = subtotal − discountTotal + taxTotal. Returns do not change these amounts. */
 export interface PosSaleDto {
   id: string;
   number: string;
@@ -527,6 +565,7 @@ export interface PosSaleDto {
   createdAt: string;
   items: PosSaleItemDto[];
   payments: PosPaymentDto[];
+  returns: PosReturnDto[];
 }
 
 /** Everything needed to print a receipt. */
@@ -541,6 +580,7 @@ export interface PosSalesReportDto {
   totals: (PosSalesTotalsDto & {
     currency: string;
     payments: PosPaymentTotalDto[];
+    returns: PosReturnTotalsDto;
   })[];
   /** Sessions closed in the period and their combined counted − expected cash. */
   closures: { currency: string; sessionCount: number; cashDifference: DecimalString }[];

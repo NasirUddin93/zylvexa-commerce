@@ -27,6 +27,13 @@ export function Receipt({ saleId }: { saleId: string }) {
   if (query.error || !query.data) return <ErrorState message={errorMessage(query.error)} />;
   const { business, branch, sale: s } = query.data;
   const money = (value: string) => formatMoney(value, s.currency);
+  const date = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: business.timezone,
+    });
+  const names = new Map(s.items.map((i) => [i.variantId, `${i.productName} · ${i.variantName}`]));
   const isSet = (value: string) => compareDecimal(value, '0') !== 0;
 
   return (
@@ -42,13 +49,7 @@ export function Receipt({ saleId }: { saleId: string }) {
       </header>
       <div className="border-t border-dashed border-slate-400 pt-2">
         <Row label="Receipt">{s.number}</Row>
-        <Row label="Date">
-          {new Date(s.createdAt).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-            timeZone: business.timezone,
-          })}
-        </Row>
+        <Row label="Date">{date(s.createdAt)}</Row>
         <Row label="Cashier">{s.cashierName}</Row>
       </div>
       <ul className="space-y-1.5 border-t border-dashed border-slate-400 pt-2">
@@ -78,6 +79,21 @@ export function Receipt({ saleId }: { saleId: string }) {
         ))}
         {isSet(s.changeDue) ? <Row label="Change">{money(s.changeDue)}</Row> : null}
       </div>
+      {s.returns.map((r) => (
+        <div key={r.id} className="border-t border-dashed border-slate-400 pt-2">
+          <p className="font-bold">Returned · {r.number}</p>
+          <Row label="Date">{date(r.createdAt)}</Row>
+          {r.items.map((i) => (
+            <Row
+              key={i.variantId}
+              label={`${i.restocked + i.discarded} × ${names.get(i.variantId) ?? ''}`}
+            >
+              −{money(i.total)}
+            </Row>
+          ))}
+          <Row label={`Given back: ${humanize(r.refundMethod)}`}>{money(r.total)}</Row>
+        </div>
+      ))}
       {s.note ? <p className="border-t border-dashed border-slate-400 pt-2">{s.note}</p> : null}
       <p className="text-center">Thank you!</p>
     </article>

@@ -163,6 +163,16 @@ export const ORDER_RETURN_REASONS = [
 ] as const;
 export type OrderReturnReason = (typeof ORDER_RETURN_REASONS)[number];
 
+/** Why goods come back to the counter. */
+export const POS_RETURN_REASONS = [
+  'DAMAGED',
+  'WRONG_ITEM',
+  'NOT_AS_DESCRIBED',
+  'CHANGED_MIND',
+  'OTHER',
+] as const satisfies readonly OrderReturnReason[];
+export type PosReturnReason = (typeof POS_RETURN_REASONS)[number];
+
 export const CUSTOMER_STATUSES = ['ACTIVE', 'DISABLED'] as const;
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[number];
 

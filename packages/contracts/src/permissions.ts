@@ -38,6 +38,7 @@ export const PERMISSIONS = {
 
   POS_SELL: 'pos.sell',
   POS_DISCOUNT: 'pos.discount',
+  POS_REFUND: 'pos.refund',
   POS_MANAGE: 'pos.manage',
 
   REPORTS_VIEW: 'reports.view',
@@ -81,6 +82,7 @@ export const PERMISSION_DESCRIPTIONS: Record<PermissionKey, string> = {
   'audit.read': 'View audit logs',
   'pos.sell': 'Sell through POS',
   'pos.discount': 'Give discounts on POS sales',
+  'pos.refund': 'Take back goods sold through POS, and view every POS sale',
   'pos.manage': 'Manage POS terminals, and view and close every cashier session',
   'orders.read': 'View orders',
   'orders.manage': 'Manage orders',
@@ -138,6 +140,7 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       P.INVENTORY_RESERVE,
       P.POS_SELL,
       P.POS_DISCOUNT,
+      P.POS_REFUND,
       P.POS_MANAGE,
       P.ORDERS_READ,
       P.ORDERS_MANAGE,

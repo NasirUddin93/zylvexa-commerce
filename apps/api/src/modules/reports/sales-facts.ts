@@ -30,6 +30,15 @@ export function salesFacts(p: PeriodScope, channel?: SalesChannel): Prisma.Sql {
       JOIN pos_sale_items i ON i.tenant_id = s.tenant_id AND i.sale_id = s.id
       WHERE s.tenant_id = ${tenantId}::uuid AND ${during(Prisma.sql`s.created_at`, p)}
         AND ${inWarehouses(Prisma.sql`s.warehouse_id`, p)}`);
+    parts.push(Prisma.sql`
+      SELECT r.created_at, 'RETURN', 'POS', r.sale_id, NULL::uuid, r.warehouse_id, r.currency,
+        i.variant_id, -(ri.restocked_quantity + ri.discarded_quantity), 0, 0, ri.net_total, 0, 0,
+        -ri.tax_total, -i.unit_cost * ri.restocked_quantity, 0
+      FROM pos_returns r
+      JOIN pos_return_items ri ON ri.tenant_id = r.tenant_id AND ri.return_id = r.id
+      JOIN pos_sale_items i ON i.tenant_id = ri.tenant_id AND i.id = ri.sale_item_id
+      WHERE r.tenant_id = ${tenantId}::uuid AND ${during(Prisma.sql`r.created_at`, p)}
+        AND ${inWarehouses(Prisma.sql`r.warehouse_id`, p)}`);
   }
   if (channel !== 'POS') {
     const order = Prisma.sql`'ONLINE', o.id, o.customer_id, o.warehouse_id, o.currency`;

@@ -18,10 +18,12 @@ import {
 } from './dto/pos.dto';
 import { PosTerminalsService } from './pos-terminals.service';
 import {
+  returnTotalsArgs,
   salesTotalsArgs,
   sessionInclude,
   type SessionRow,
   toPaymentTotal,
+  toReturnTotals,
   toSalesTotals,
   toSessionDto,
 } from './pos.mapper';
@@ -29,8 +31,8 @@ import {
 const ZERO = new Prisma.Decimal(0);
 
 /**
- * Cashier sessions and the cash drawer. Sales, cash movements and closing all lock the session
- * row first, so the expected cash calculated on closing can never miss a sale.
+ * Cashier sessions and the cash drawer. Sales, returns, cash movements and closing all lock the session
+ * row first, so the expected cash calculated on closing can never miss one.
  */
 @Injectable()
 export class PosSessionsService {
@@ -97,14 +99,7 @@ export class PosSessionsService {
       if (compareDecimal(amount, '0') === 0) {
         throw AppException.badRequest('Amount must be greater than zero');
       }
-      if (dto.type === 'CASH_OUT') {
-        const { expected } = await this.drawer(tx, session);
-        if (expected.lessThan(amount)) {
-          throw AppException.conflict('There is not enough cash in the drawer', [
-            { available: expected.toFixed() },
-          ]);
-        }
-      }
+      if (dto.type === 'CASH_OUT') await this.requireCash(tx, session, amount);
       await tx.posCashMovement.create({
         data: {
           tenantId: ctx.tenantId,
@@ -212,13 +207,27 @@ export class PosSessionsService {
     return session;
   }
 
+  /** Refuses to pay out more than the drawer holds. The caller has locked the session. */
+  async requireCash(tx: Tx, session: SessionRow, amount: string): Promise<void> {
+    const { expected } = await this.drawer(tx, session);
+    if (expected.lessThan(amount)) {
+      throw AppException.conflict('There is not enough cash in the drawer', [
+        { available: expected.toFixed() },
+      ]);
+    }
+  }
+
   /** Cash the drawer should hold, calculated from its opening float and recorded movements. */
   private async drawer(client: Tx | PrismaService, session: SessionRow) {
     const { tenantId, id: sessionId } = session;
-    const [paid, moved] = [
+    const [paid, refunded, moved] = [
       await client.posPayment.aggregate({
         where: { tenantId, method: 'CASH', sale: { sessionId } },
         _sum: { amount: true },
+      }),
+      await client.posReturn.aggregate({
+        where: { tenantId, sessionId, refundMethod: 'CASH' },
+        _sum: { total: true },
       }),
       await client.posCashMovement.groupBy({
         by: ['type'],
@@ -228,10 +237,11 @@ export class PosSessionsService {
     ];
     const movedTotal = (type: string) => moved.find((m) => m.type === type)?._sum.amount ?? ZERO;
     const sales = paid._sum.amount ?? ZERO;
+    const refunds = refunded._sum.total ?? ZERO;
     const cashIn = movedTotal('CASH_IN');
     const cashOut = movedTotal('CASH_OUT');
-    const expected = session.openingCash.plus(sales).plus(cashIn).minus(cashOut);
-    return { sales, cashIn, cashOut, expected };
+    const expected = session.openingCash.plus(sales).minus(refunds).plus(cashIn).minus(cashOut);
+    return { sales, refunds, cashIn, cashOut, expected };
   }
 
   private async buildSummary(
@@ -250,6 +260,12 @@ export class PosSessionsService {
       _sum: { amount: true },
       orderBy: { method: 'asc' },
     });
+    const returns = await client.posReturn.groupBy({
+      by: ['refundMethod'],
+      where: { tenantId, sessionId },
+      ...returnTotalsArgs,
+      orderBy: { refundMethod: 'asc' },
+    });
     const movements = await client.posCashMovement.findMany({
       where: { tenantId, sessionId },
       orderBy: { id: 'asc' },
@@ -259,9 +275,11 @@ export class PosSessionsService {
       session: toSessionDto(session),
       sales: toSalesTotals(sales),
       payments: payments.map(toPaymentTotal),
+      returns: toReturnTotals(returns),
       cash: {
         opening: session.openingCash.toFixed(),
         sales: drawer.sales.toFixed(),
+        refunds: drawer.refunds.toFixed(),
         cashIn: drawer.cashIn.toFixed(),
         cashOut: drawer.cashOut.toFixed(),
         expected: drawer.expected.toFixed(),

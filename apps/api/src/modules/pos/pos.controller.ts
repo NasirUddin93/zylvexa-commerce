@@ -18,6 +18,7 @@ import { Idempotent, ResponseMessage } from '../../common/decorators/http.decora
 import {
   CashMovementDto,
   CloseSessionDto,
+  CreatePosReturnDto,
   CreateSaleDto,
   CreateTerminalDto,
   ListPosProductsDto,
@@ -30,6 +31,7 @@ import {
 } from './dto/pos.dto';
 import { PosProductsService } from './pos-products.service';
 import { PosReportsService } from './pos-reports.service';
+import { PosReturnsService } from './pos-returns.service';
 import { PosSalesService } from './pos-sales.service';
 import { PosSessionsService } from './pos-sessions.service';
 import { PosTerminalsService } from './pos-terminals.service';
@@ -41,6 +43,7 @@ export class PosController {
     private readonly terminals: PosTerminalsService,
     private readonly sessions: PosSessionsService,
     private readonly sales: PosSalesService,
+    private readonly returns: PosReturnsService,
     private readonly products: PosProductsService,
     private readonly reports: PosReportsService,
   ) {}
@@ -155,6 +158,18 @@ export class PosController {
   @RequirePermissions(PERMISSIONS.POS_SELL)
   getReceipt(@CurrentTenant() ctx: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.sales.receipt(ctx, id);
+  }
+
+  @Post('pos/sales/:id/returns')
+  @Idempotent()
+  @RequirePermissions(PERMISSIONS.POS_SELL, PERMISSIONS.POS_REFUND)
+  @ResponseMessage('Goods taken back')
+  createReturn(
+    @CurrentTenant() ctx: TenantContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreatePosReturnDto,
+  ) {
+    return this.returns.create(ctx, id, dto);
   }
 
   @Get('reports/pos/summary')

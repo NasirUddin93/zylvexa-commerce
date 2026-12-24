@@ -6,6 +6,7 @@ import {
   createProduct,
   createTenant,
   createTestApp,
+  hire as hireAs,
   key,
   register,
   type Session,
@@ -435,6 +436,138 @@ describe('POS (e2e)', () => {
     await get('/reports/pos/summary', period(-day, day), cashier).expect(403);
   });
 
+  describe('goods that come back', () => {
+    let variantId: string;
+    let saleId: string;
+    let drawer: string;
+    const giveBack = (total: string, restock: number, discard: number, extra: object = {}) => ({
+      sessionId: drawer,
+      expectedTotal: total,
+      reason: 'CHANGED_MIND',
+      refundMethod: 'CASH',
+      items: [{ variantId, restock, discard }],
+      ...extra,
+    });
+
+    beforeAll(async () => {
+      variantId = await product('BACK-1', 10, { taxRate: '15' });
+      const sold = await open(owner, terminals[1]);
+      // 300 less 10, plus 43.50 tax: it cannot be divided into three equal amounts.
+      const res = await post(`/pos/sessions/${sold}/sales`, {
+        expectedTotal: '333.5',
+        items: [{ variantId, quantity: 3, discount: '10' }],
+        payments: [{ method: 'CARD', amount: '333.5' }],
+      }).expect(201);
+      saleId = res.body.data.id;
+      await closeExact(owner, sold);
+      drawer = await open(cashier, terminals[0], '100');
+    });
+
+    it('gives back what the customer paid, from the drawer that is open', async () => {
+      const path = `/pos/sales/${saleId}/returns`;
+      const cashIn = { type: 'CASH_IN', amount: '50', reason: 'Change' };
+      await post(path, giveBack('111.17', 1, 0), cashier).expect(403);
+      const short = await post(path, giveBack('111.17', 1, 0)).expect(409);
+      expect(short.body.message).toMatch(/not enough cash/);
+      await post(`/pos/sessions/${drawer}/cash-movements`, cashIn, cashier).expect(201);
+      await post(path, giveBack('115', 1, 0)).expect(409);
+      await post(path, giveBack('0', 0, 0)).expect(400);
+      await post(path, giveBack('111.17', 1, 0, { reason: 'NOT_DELIVERED' })).expect(400);
+
+      const before = await onHand(variantId);
+      const idem = key();
+      const first = await post(path, giveBack('111.17', 1, 0), owner, idem).expect(201);
+      const replay = await post(path, giveBack('111.17', 1, 0), owner, idem).expect(201);
+      expect(replay.body.data).toEqual(first.body.data);
+      expect(first.body.data).toMatchObject({
+        total: '333.5',
+        items: [{ quantity: 3, returnedQuantity: 1 }],
+        returns: [
+          {
+            number: 'T1-R-000001',
+            sessionId: drawer,
+            netTotal: '96.67',
+            taxTotal: '14.5',
+            total: '111.17',
+            items: [{ variantId, restocked: 1, discarded: 0, total: '111.17' }],
+          },
+        ],
+      });
+      expect(await onHand(variantId)).toBe(before + 1);
+
+      const { body } = await get(`/pos/sessions/${drawer}`, {}, cashier).expect(200);
+      expect(body.data).toMatchObject({
+        sales: { saleCount: 0 },
+        returns: {
+          returnCount: 1,
+          total: '111.17',
+          refunds: [{ method: 'CASH', count: 1, amount: '111.17' }],
+        },
+        cash: { opening: '100', refunds: '111.17', cashIn: '50', expected: '38.83' },
+      });
+    });
+
+    it('never takes the same goods back twice, and restocks only what can be sold', async () => {
+      const before = await onHand(variantId);
+      const rest = giveBack('222.33', 1, 1, { refundMethod: 'CARD', refundReference: 'SLIP-1' });
+      const both = await Promise.all([
+        post(`/pos/sales/${saleId}/returns`, rest),
+        post(`/pos/sales/${saleId}/returns`, rest),
+      ]);
+      expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await onHand(variantId)).toBe(before + 1);
+      const { body } = await get(`/pos/sales/${saleId}`).expect(200);
+      const back = body.data.returns.map((r: { total: string }) => Number(r.total));
+      expect(back[0] + back[1]).toBeCloseTo(333.5, 4);
+      await post(`/pos/sales/${saleId}/returns`, giveBack('111.17', 1, 0)).expect(409);
+      // A card refund does not touch the drawer.
+      const session = await get(`/pos/sessions/${drawer}`).expect(200);
+      expect(session.body.data.cash.expected).toBe('38.83');
+      await expect(
+        t.prisma.posReturn.updateMany({ where: { saleId }, data: { note: 'x' } }),
+      ).rejects.toThrow(/append-only/);
+    });
+
+    it('lets managers take back only goods of branches they may see', async () => {
+      const sold = await t.prisma.posSale.findFirstOrThrow({
+        where: { tenantId: tenant.tenantId, session: { cashierId: cashier2.userId } },
+        include: { items: true },
+      });
+      const here = await hireAs(t, owner, tenant.tenantId, 'Manager', [tenant.branchId]);
+      const branch = await t.prisma.warehouse.findUniqueOrThrow({
+        where: { id: otherWarehouseId },
+      });
+      const elsewhere = await hireAs(t, owner, tenant.tenantId, 'Manager', [branch.branchId]);
+      const body = {
+        ...giveBack('100', 0, 1),
+        refundMethod: 'MOBILE',
+        items: [{ variantId: sold.items[0].variantId, restock: 0, discard: 1 }],
+      };
+      await get(`/pos/sales/${sold.id}`, {}, elsewhere).expect(403);
+      await post(`/pos/sales/${sold.id}/returns`, body, elsewhere).expect(403);
+      await post(`/pos/sales/${sold.id}/returns`, body, here).expect(201);
+      await closeExact(cashier, drawer);
+      await post(`/pos/sales/${sold.id}/returns`, body, here).expect(409);
+    });
+
+    it('shows returns next to the sales of a period', async () => {
+      const day = 24 * 60 * 60 * 1000;
+      const { body } = await get('/reports/pos/summary', {
+        from: new Date(Date.now() - day).toISOString(),
+        to: new Date(Date.now() + day).toISOString(),
+      }).expect(200);
+      expect(body.data.totals[0].returns).toEqual({
+        returnCount: 3,
+        total: '433.5',
+        refunds: [
+          { method: 'CASH', count: 1, amount: '111.17' },
+          { method: 'CARD', count: 1, amount: '222.33' },
+          { method: 'MOBILE', count: 1, amount: '100' },
+        ],
+      });
+    });
+  });
+
   it('hides POS data from other tenants', async () => {
     const other = await register(t, 'posrival');
     const rival = await createTenant(t, other, 'Rival Shop');
@@ -454,6 +587,19 @@ describe('POS (e2e)', () => {
       .set(as)
       .set('idempotency-key', key())
       .send({ terminalId: terminals[0], openingCash: '0' })
+      .expect(404);
+    await t
+      .http()
+      .post(`/api/v1/pos/sales/${posSale.id}/returns`)
+      .set(as)
+      .set('idempotency-key', key())
+      .send({
+        sessionId: session.id,
+        expectedTotal: '100',
+        reason: 'OTHER',
+        refundMethod: 'CASH',
+        items: [{ variantId: randomUUID(), restock: 1, discard: 0 }],
+      })
       .expect(404);
     const list = await t.http().get('/api/v1/pos/sales').set(as).expect(200);
     expect(list.body.data).toEqual([]);

@@ -41,7 +41,7 @@ export default function PosSessionPage() {
   });
   if (query.isLoading) return <LoadingState />;
   if (query.error || !query.data) return <ErrorState message={errorMessage(query.error)} />;
-  const { session: s, sales, payments, cash, cashMovements } = query.data;
+  const { session: s, sales, payments, returns, cash, cashMovements } = query.data;
   const money = (value: string) => formatMoney(value, s.currency);
   const isOpen = s.status === 'OPEN';
 
@@ -71,6 +71,7 @@ export default function PosSessionPage() {
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <Detail label="Opening cash">{money(cash.opening)}</Detail>
               <Detail label="Cash sales">{money(cash.sales)}</Detail>
+              <Detail label="Cash given back">{money(cash.refunds)}</Detail>
               <Detail label="Cash in">{money(cash.cashIn)}</Detail>
               <Detail label="Cash out">{money(cash.cashOut)}</Detail>
               <Detail label="Expected in the drawer">
@@ -109,6 +110,11 @@ export default function PosSessionPage() {
               {payments.map((p) => (
                 <Detail key={p.method} label={`${humanize(p.method)} (${p.count})`}>
                   {money(p.amount)}
+                </Detail>
+              ))}
+              {returns.refunds.map((r) => (
+                <Detail key={r.method} label={`Returns, ${humanize(r.method)} (${r.count})`}>
+                  −{money(r.amount)}
                 </Detail>
               ))}
             </dl>

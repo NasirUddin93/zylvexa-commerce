@@ -47,15 +47,19 @@ erDiagram
   PosSale ||--o{ PosSaleItem : has
   PosSale ||--o{ PosPayment : "paid by"
   ProductVariant ||--o{ PosSaleItem : "sold as"
+  PosSale ||--o{ PosReturn : "sent back as"
+  PosSession ||--o{ PosReturn : "refunds from"
+  PosReturn ||--o{ PosReturnItem : has
+  PosSaleItem ||--o{ PosReturnItem : returns
   Tenant ||--o| OnlineStoreSettings : "sells online with"
   Warehouse ||--o{ OnlineStoreSettings : supplies
   Tenant ||--o{ Customer : "sells to"
   Customer ||--o{ CustomerSession : has
+  Customer ||--o| CustomerPasswordReset : requested
   Customer ||--o{ CustomerAddress : saves
   Customer ||--o| Cart : fills
   Cart ||--o{ CartItem : has
   ProductVariant ||--o{ CartItem : "wanted as"
-  Customer ||--o| CustomerPasswordReset : requested
   Customer ||--o{ Order : places
   Warehouse ||--o{ Order : fulfills
   Order ||--o{ OrderItem : has

@@ -64,6 +64,19 @@ export function percentOfDecimal(amount: string, rate: string, scale = WORK_SCAL
   return fromScaled(toScaled(fromScaled(product, WORK_SCALE * 2 + 2), scale), scale);
 }
 
+/** `part` of `whole` equal shares of an amount that is not negative, rounded half up. */
+export function shareOfDecimal(
+  amount: string,
+  part: number,
+  whole: number,
+  scale = WORK_SCALE,
+): string {
+  if (whole <= 0 || part < 0 || amount.startsWith('-')) throw new Error('Invalid share');
+  const divisor = BigInt(whole);
+  const product = toScaled(amount, scale) * BigInt(part);
+  return fromScaled((2n * product + divisor) / (2n * divisor), scale);
+}
+
 export function compareDecimal(a: string, b: string): -1 | 0 | 1 {
   const x = toScaled(a, WORK_SCALE);
   const y = toScaled(b, WORK_SCALE);

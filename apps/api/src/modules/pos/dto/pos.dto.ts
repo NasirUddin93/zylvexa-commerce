@@ -22,13 +22,16 @@ import {
 import {
   POS_CASH_MOVEMENT_TYPES,
   POS_PAYMENT_METHODS,
+  POS_RETURN_REASONS,
   POS_SESSION_STATUSES,
   type PosCashMovementType,
   type PosPaymentMethod,
+  type PosReturnReason,
   type PosSessionStatus,
 } from '@zylvexa/contracts';
-import { IsMoney } from '../../../common/dto/field.decorators';
+import { IsMoney, IsText } from '../../../common/dto/field.decorators';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { ReceivedItemDto } from '../../returns/dto/return.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const upper = ({ value }: { value: unknown }) =>
@@ -193,6 +196,41 @@ export class CreateSaleDto {
   @ValidateNested({ each: true })
   @Type(() => SalePaymentDto)
   payments: SalePaymentDto[];
+}
+
+export class CreatePosReturnDto {
+  /** Open session whose drawer pays the customer and whose warehouse gets the goods. */
+  @IsUUID()
+  sessionId: string;
+
+  /** Amount shown to the customer. The return is refused if it is not what they paid. */
+  @IsMoney()
+  expectedTotal: string;
+
+  @IsIn(POS_RETURN_REASONS)
+  reason: PosReturnReason;
+
+  /** How the money goes back. */
+  @IsIn(POS_PAYMENT_METHODS)
+  refundMethod: PosPaymentMethod;
+
+  /** Card slip or mobile wallet transaction number. */
+  @IsOptional()
+  @IsText(100)
+  refundReference?: string;
+
+  /** Internal; not on the receipt. */
+  @IsOptional()
+  @IsText(500)
+  note?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique((i: ReceivedItemDto) => i?.variantId)
+  @ValidateNested({ each: true })
+  @Type(() => ReceivedItemDto)
+  items: ReceivedItemDto[];
 }
 
 export class ListSalesDto extends PaginationQueryDto {

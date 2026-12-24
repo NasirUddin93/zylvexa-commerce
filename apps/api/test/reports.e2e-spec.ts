@@ -419,6 +419,58 @@ describe('Reports (e2e)', () => {
       expect(logs.every((l) => l.actorId === owner.userId)).toBe(true);
     });
 
+    it('takes back counter sales on the day the goods come back', async () => {
+      const pos = async () => (await sales({ channel: 'POS' })).totals[0];
+      const before = await pos();
+      const till = { warehouseId: a.warehouseId, name: 'Till 2', code: 'D1' };
+      const terminal = await staff('post', '/pos/terminals', till).expect(201);
+      // The owner still has the drawer in Sylhet open, so a manager opens this one.
+      const other = await hire(t, owner, a.tenantId, 'Admin');
+      const drawer = await staff(
+        'post',
+        '/pos/sessions',
+        { terminalId: terminal.body.data.id, openingCash: '0' },
+        other,
+      ).expect(201);
+      const sessionId = drawer.body.data.id;
+      const sold = await staff(
+        'post',
+        `/pos/sessions/${sessionId}/sales`,
+        {
+          expectedTotal: '230',
+          items: [{ variantId: taxed, quantity: 2 }],
+          payments: [{ method: 'CASH', amount: '230' }],
+        },
+        other,
+      ).expect(201);
+      const money = await data('payments');
+      await staff('post', `/pos/sales/${sold.body.data.id}/returns`, {
+        sessionId,
+        expectedTotal: '230',
+        reason: 'DAMAGED',
+        refundMethod: 'CASH',
+        items: [{ variantId: taxed, restock: 1, discard: 1 }],
+      }).expect(201);
+
+      // Only the damaged one is a loss.
+      const after = await pos();
+      expect(after).toMatchObject({
+        saleCount: before.saleCount + 1,
+        quantity: before.quantity,
+        returns: '200.00',
+        revenue: before.revenue,
+        tax: before.tax,
+      });
+      expect(Number(after.cost) - Number(before.cost)).toBe(60);
+      const paid = await data('payments');
+      expect(Number(paid.totals[0].refunded) - Number(money.totals[0].refunded)).toBe(230);
+      expect(paid.rows[0]).toMatchObject({ channel: 'POS', method: 'CASH', refundCount: 1 });
+      const split = await sales({ groupBy: 'branch' });
+      expect(split.rows.reduce((sum, r) => sum + Number(r.returns), 0)).toBe(
+        Number(split.totals[0].returns),
+      );
+    });
+
     it('refuses periods and time zones it cannot use', async () => {
       const bad = [
         { from: '2026-04-02', to: '2026-04-01' },

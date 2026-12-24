@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   type PosPaymentMethod,
   type PosPaymentTotalDto,
+  type PosReturnTotalsDto,
   type PosSaleDto,
   type PosSalesTotalsDto,
   type PosSessionDto,
@@ -38,6 +39,7 @@ export const saleInclude = {
   },
   items: { orderBy },
   payments: { orderBy },
+  returns: { orderBy, include: { items: { orderBy, include: { saleItem: true } } } },
 } satisfies Prisma.PosSaleInclude;
 
 export type TerminalRow = Prisma.PosTerminalGetPayload<{ include: typeof terminalInclude }>;
@@ -84,6 +86,13 @@ export function toSessionDto(s: SessionRow): PosSessionDto {
   };
 }
 
+/** Units of one sold line that have come back so far. */
+export const returnedQuantity = (s: SaleRow, saleItemId: string) =>
+  s.returns
+    .flatMap((r) => r.items)
+    .filter((i) => i.saleItemId === saleItemId)
+    .reduce((sum, i) => sum + i.restockedQuantity + i.discardedQuantity, 0);
+
 export function toSaleDto(s: SaleRow): PosSaleDto {
   return {
     id: s.id,
@@ -115,12 +124,33 @@ export function toSaleDto(s: SaleRow): PosSaleDto {
       subtotal: decimalToString(i.subtotal),
       discountTotal: decimalToString(i.discountTotal),
       taxTotal: decimalToString(i.taxTotal),
+      returnedQuantity: returnedQuantity(s, i.id),
     })),
     payments: s.payments.map((p) => ({
       method: p.method,
       amount: decimalToString(p.amount),
       tendered: decimalToString(p.tendered),
       reference: p.reference,
+    })),
+    returns: s.returns.map((r) => ({
+      id: r.id,
+      number: r.number,
+      sessionId: r.sessionId,
+      reason: r.reason,
+      note: r.note,
+      netTotal: decimalToString(r.netTotal),
+      taxTotal: decimalToString(r.taxTotal),
+      total: decimalToString(r.total),
+      refundMethod: r.refundMethod,
+      refundReference: r.refundReference,
+      createdByName: r.createdByName,
+      createdAt: r.createdAt.toISOString(),
+      items: r.items.map((i) => ({
+        variantId: i.saleItem.variantId,
+        restocked: i.restockedQuantity,
+        discarded: i.discardedQuantity,
+        total: decimalToString(i.netTotal.plus(i.taxTotal)),
+      })),
     })),
   };
 }
@@ -131,16 +161,17 @@ export const salesTotalsArgs = {
   _sum: { subtotal: true, discountTotal: true, taxTotal: true, total: true },
 } as const;
 
-export function toSalesTotals(row: {
+/** Without a row there were no sales. */
+export function toSalesTotals(row?: {
   _count: { _all: number };
   _sum: Record<'subtotal' | 'discountTotal' | 'taxTotal' | 'total', Prisma.Decimal | null>;
 }): PosSalesTotalsDto {
   return {
-    saleCount: row._count._all,
-    subtotal: decimalToString(row._sum.subtotal),
-    discountTotal: decimalToString(row._sum.discountTotal),
-    taxTotal: decimalToString(row._sum.taxTotal),
-    total: decimalToString(row._sum.total),
+    saleCount: row?._count._all ?? 0,
+    subtotal: decimalToString(row?._sum.subtotal ?? null),
+    discountTotal: decimalToString(row?._sum.discountTotal ?? null),
+    taxTotal: decimalToString(row?._sum.taxTotal ?? null),
+    total: decimalToString(row?._sum.total ?? null),
   };
 }
 
@@ -153,5 +184,29 @@ export function toPaymentTotal(row: {
     method: row.method,
     count: row._count._all,
     amount: decimalToString(row._sum.amount),
+  };
+}
+
+/** Prisma aggregate selection matching `toReturnTotals`; group by `refundMethod`. */
+export const returnTotalsArgs = { _count: { _all: true }, _sum: { total: true } } as const;
+
+export function toReturnTotals(
+  rows: {
+    refundMethod: PosPaymentMethod;
+    _count: { _all: number };
+    _sum: { total: Prisma.Decimal | null };
+  }[],
+): PosReturnTotalsDto {
+  const refunds = rows.map((r) =>
+    toPaymentTotal({
+      method: r.refundMethod,
+      _count: r._count,
+      _sum: { amount: r._sum.total },
+    }),
+  );
+  return {
+    returnCount: refunds.reduce((sum, r) => sum + r.count, 0),
+    total: rows.reduce((sum, r) => sum.plus(r._sum.total ?? 0), new Prisma.Decimal(0)).toFixed(),
+    refunds,
   };
 }

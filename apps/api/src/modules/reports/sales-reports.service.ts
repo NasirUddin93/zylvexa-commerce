@@ -239,6 +239,11 @@ export class SalesReportsService {
         WHERE p.tenant_id = ${tenantId}::uuid AND ${during(Prisma.sql`p.created_at`, period)}
           AND ${visible}
         UNION ALL
+        SELECT 'POS', o.refund_method::text, o.currency, NULL, o.total
+        FROM pos_returns o
+        WHERE o.tenant_id = ${tenantId}::uuid AND o.total > 0
+          AND ${during(Prisma.sql`o.created_at`, period)} AND ${visible}
+        UNION ALL
         SELECT 'ONLINE', p.method::text, o.currency, p.amount, NULL
         FROM order_payments p
         JOIN orders o ON o.tenant_id = p.tenant_id AND o.id = p.order_id

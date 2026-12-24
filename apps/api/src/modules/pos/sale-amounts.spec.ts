@@ -1,3 +1,4 @@
+import { returnedAmounts, shareOfDecimal } from '@zylvexa/shared-utils';
 import { assertMoney } from '../../common/utils/money';
 import { priceSale, settlePayments } from './sale-amounts';
 
@@ -90,5 +91,34 @@ describe('assertMoney', () => {
     expect(assertMoney('10.5000', 'BDT')).toBe('10.50');
     expect(() => assertMoney('10.001', 'BDT')).toThrow('too many decimals');
     expect(() => assertMoney('10.5', 'JPY')).toThrow('too many decimals');
+  });
+});
+
+describe('returnedAmounts', () => {
+  const back = (over: object, returned: number, quantity: number, currency = 'BDT') =>
+    returnedAmounts(
+      { quantity: 3, subtotal: '300', discountTotal: '10', taxTotal: '43.5', ...over },
+      returned,
+      quantity,
+      currency,
+    );
+
+  it('gives back the whole line, however it is split', () => {
+    expect(back({}, 0, 3)).toEqual({ netTotal: '290.00', taxTotal: '43.50', total: '333.50' });
+    const parts = [back({}, 0, 1), back({}, 1, 1), back({}, 2, 1)];
+    expect(parts.map((p) => p.total)).toEqual(['111.17', '111.16', '111.17']);
+    expect(back({}, 1, 2).total).toBe('222.33');
+  });
+
+  it('gives nothing back for goods that were free, and uses the precision of the currency', () => {
+    expect(back({ discountTotal: '300', taxTotal: '0' }, 0, 2).total).toBe('0.00');
+    expect(back({ subtotal: '100', discountTotal: '0', taxTotal: '0' }, 0, 1, 'JPY').total).toBe(
+      '33',
+    );
+  });
+
+  it('refuses shares that make no sense', () => {
+    expect(() => shareOfDecimal('10', 1, 0)).toThrow();
+    expect(() => shareOfDecimal('-10', 1, 2)).toThrow();
   });
 });

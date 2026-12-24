@@ -6,7 +6,7 @@ import {
   type PosSessionDto,
   type PosSessionStatus,
 } from '@zylvexa/contracts';
-import { formatMoney } from '@zylvexa/shared-utils';
+import { addDecimal, formatMoney } from '@zylvexa/shared-utils';
 import { Badge, Select } from '@zylvexa/ui';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -14,6 +14,8 @@ import { type Column } from '@/components/data-table';
 import { DocumentList } from '@/components/document-list';
 import { formatDateTime, humanize } from '@/lib/format';
 import { cashDifferenceText } from './session-forms';
+
+const sumReturns = (s: PosSaleDto) => s.returns.reduce((sum, r) => addDecimal(sum, r.total), '0');
 
 const linkClass = 'whitespace-nowrap font-medium text-slate-900 underline';
 
@@ -54,7 +56,20 @@ export function SaleList({ sessionId = '' }: { sessionId?: string }) {
           header: 'Paid by',
           cell: (s) => [...new Set(s.payments.map((p) => humanize(p.method)))].join(', ') || '—',
         },
-        { header: 'Total', right: true, cell: (s) => formatMoney(s.total, s.currency) },
+        {
+          header: 'Total',
+          right: true,
+          cell: (s) => (
+            <>
+              {formatMoney(s.total, s.currency)}
+              {s.returns.length ? (
+                <span className="block text-xs text-slate-500">
+                  −{formatMoney(sumReturns(s), s.currency)} returned
+                </span>
+              ) : null}
+            </>
+          ),
+        },
       ]}
     />
   );

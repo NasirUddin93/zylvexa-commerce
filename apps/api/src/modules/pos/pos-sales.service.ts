@@ -137,7 +137,7 @@ export class PosSalesService {
       tenantId: ctx.tenantId,
       sessionId: q.sessionId,
       warehouseId: await this.access.warehouseFilter(ctx, q.warehouseId),
-      session: this.sessions.visible(ctx),
+      session: this.visible(ctx),
       ...(q.search ? { number: { contains: q.search, mode: 'insensitive' } } : {}),
     };
     const [rows, total] = await this.prisma.$transaction([
@@ -153,13 +153,22 @@ export class PosSalesService {
     return new Paginated(rows.map(toSaleDto), page, pageSize, total);
   }
 
-  private async find(ctx: TenantContext, id: string): Promise<SaleRow> {
-    const sale = await this.prisma.posSale.findFirst({
-      where: { id, tenantId: ctx.tenantId, session: this.sessions.visible(ctx) },
+  /** Goods may come back to someone else than the cashier who sold them. */
+  private visible(ctx: TenantContext) {
+    return hasPermission(ctx, PERMISSIONS.POS_REFUND) ? {} : this.sessions.visible(ctx);
+  }
+
+  async find(
+    ctx: TenantContext,
+    id: string,
+    client: Tx | PrismaService = this.prisma,
+  ): Promise<SaleRow> {
+    const sale = await client.posSale.findFirst({
+      where: { id, tenantId: ctx.tenantId, session: this.visible(ctx) },
       include: saleInclude,
     });
     if (!sale) throw AppException.notFound('POS sale');
-    await this.access.warehouse(ctx, sale.warehouseId);
+    await this.access.warehouse(ctx, sale.warehouseId, client);
     return sale;
   }
 

@@ -17,6 +17,7 @@
   branch, so branch-limited system roles do not have it.
 - **POS**: cashiers hold `pos.sell` and see only their own sessions and sales. Discounts need
   `pos.discount`; terminals and other cashiers' sessions need `pos.manage` (Owner, Admin, Manager).
+  Taking goods back needs `pos.refund` (the same roles), which also shows every POS sale in their branches.
 - **Online orders**: `orders.read` shows orders of warehouses in the member's branches, `orders.manage`
   moves, ships, cancels and settles them and handles returns. Cashiers can look up orders but not change
   them. Online store settings and the payment and courier accounts need `tenant.manage`.
