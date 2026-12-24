@@ -11,8 +11,12 @@ module.exports = tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-e2e/**',
       '**/.next/**',
+      '**/.next-e2e/**',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       '**/node_modules/**',
       '**/next-env.d.ts',
       '**/*.config.js',

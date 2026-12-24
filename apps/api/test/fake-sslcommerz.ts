@@ -200,7 +200,8 @@ if (require.main === module) {
   const gateway = new FakeSslcommerz();
   // Nobody is there to finish refunds, so they are done when the worker asks for the first time.
   gateway.refundStatus = 'refunded';
-  void gateway.listen(4599).then(() => {
-    console.warn('Fake SSLCommerz on http://localhost:4599');
+  const port = Number(process.env.FAKE_PAYMENTS_PORT ?? 4599);
+  void gateway.listen(port).then(() => {
+    console.warn(`Fake SSLCommerz on http://localhost:${port}`);
   });
 }

@@ -1,6 +1,9 @@
 **/node_modules
 **/dist
 **/.next
+**/.next-e2e
+**/dist-e2e
+e2e
 **/coverage
 **/.env
 **/.env.*

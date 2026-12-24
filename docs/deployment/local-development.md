@@ -17,7 +17,9 @@ pnpm dev:storefront           # http://<tenant-slug>.localhost:3200
 
 - Mailpit UI (verification/reset/invitation emails): http://localhost:8025
 - With the seed: log in as `demo-owner@zylvexa.test` / `DemoOwner#2026`, store at http://demo-shop.localhost:3200
-- Tests: `pnpm test` (unit), `pnpm test:e2e` (uses database `zylvexa_test` and Redis db 1)
+- Tests: `pnpm test` (unit), `pnpm test:e2e` (uses database `zylvexa_test` and Redis db 1),
+  `pnpm test:browser` ([browser tests](#browser-tests)). To run parts of the API tests at the same time, give each
+  its own `TEST_DATABASE_URL`, `TEST_REDIS_URL` and `TEST_GATEWAY_PORT`
 - Full stack in containers: `docker compose --profile app up --build`, then
   http://admin.localhost:8088 and http://demo-shop.localhost:8088
 - Monitoring: `docker compose --profile monitoring up -d` → Prometheus :9090, Grafana :3300
@@ -55,3 +57,18 @@ the real Steadfast.**
    "Book parcels at Steadfast".
 4. Move an order to "Ready to ship" and book the parcel.
 5. Open http://localhost:4600, choose what the courier reports, then press "Check now" in the order.
+
+## Browser tests
+
+`pnpm test:browser` builds the API and both web apps, starts them and clicks through them in your installed
+Chrome. It covers signing up, inviting an employee, buying stock, selling at the counter and online, paying,
+delivering, returning, refunding and subscribing.
+
+- `e2e/tests` holds the tests, `e2e/fixtures.ts` what they share.
+- They have their own ports (`e2e/env.mjs`), builds (`.next-e2e`, `dist-e2e`), database `zylvexa_browser` and
+  Redis db 14, so `pnpm dev` can keep running. **Every run deletes that database.** Payments go to the fake
+  SSLCommerz, and emails to a mailbox that only the tests read.
+- Without a rebuild, after a change to a test only: `pnpm --filter @zylvexa/e2e test`. Add a file name to run one
+  file, or `--ui` to watch.
+- After a failure, `e2e/test-results` has a screenshot and a trace of every step:
+  `pnpm --filter @zylvexa/e2e exec playwright show-trace <trace.zip>`.

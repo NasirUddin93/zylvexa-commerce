@@ -14,7 +14,9 @@ own online store.
 >
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
-> Not built yet: guest checkout and Phase 8.
+> Not built yet: guest checkout, and of Phase 8 everything but the
+> [browser tests](docs/deployment/local-development.md#browser-tests): load tests, restore and rollback drills, and
+> the deployment itself.
 
 ## Stack
 
@@ -38,6 +40,7 @@ packages/
   shared-utils/ money (BigInt decimals), pagination, slugs
   ui/           shared React components
   eslint-config/, typescript-config/
+e2e/            browser tests of the whole system (Playwright)
 infrastructure/ nginx, monitoring, postgres init, backup/restore scripts
 docs/           architecture, database, API, security, deployment, runbooks, ADRs
 ```
@@ -73,6 +76,7 @@ verification and invitations appear in Mailpit at http://localhost:8025.
 pnpm lint && pnpm typecheck
 pnpm test                # unit tests
 pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront, online orders, payments and refunds, subscriptions, worker, paging)
+pnpm test:browser        # the workflows of the plan in Chrome, against production builds (needs `pnpm infra:up`)
 ```
 
 ## Containers
