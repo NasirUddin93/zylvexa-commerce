@@ -132,6 +132,7 @@ model Tenant {
   onlineStore     OnlineStoreSettings?
   paymentAccounts PaymentAccount[]
   courierAccounts CourierAccount[]
+  subscription    TenantSubscription?
 
   @@map("tenants")
 }
@@ -1830,4 +1831,147 @@ model NotificationLog {
   @@index([tenantId, createdAt])
   @@index([eventId])
   @@map("notification_logs")
+}
+
+// ───────────────────────────── SaaS subscriptions ─────────────────────────────
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum SubscriptionInvoiceKind {
+  NEW
+  RENEWAL
+  UPGRADE
+}
+
+enum SubscriptionInvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  SUCCEEDED
+  /// Money arrived that does not fit: another amount, or the invoice was no longer open.
+  REVIEW
+  FAILED
+}
+
+/// What businesses can subscribe to. Platform data, created by migrations. A null limit means none.
+model SubscriptionPlan {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  code         String  @unique @db.VarChar(30)
+  name         String  @db.VarChar(60)
+  /// Plans are compared by it: a higher one is an upgrade.
+  position     Int     @unique
+  /// Hidden plans keep working for those who have them.
+  isPublic     Boolean @default(true) @map("is_public")
+  currency     String  @default("BDT") @db.Char(3)
+  monthlyPrice Decimal @map("monthly_price") @db.Decimal(19, 4)
+  yearlyPrice  Decimal @map("yearly_price") @db.Decimal(19, 4)
+  maxBranches  Int?    @map("max_branches")
+  maxUsers     Int?    @map("max_users")
+  maxProducts  Int?    @map("max_products")
+  maxDomains   Int?    @map("max_domains")
+
+  subscriptions TenantSubscription[]  @relation("current")
+  scheduled     TenantSubscription[]  @relation("next")
+  invoices      SubscriptionInvoice[]
+
+  @@map("subscription_plans")
+}
+
+/// One per business. Its status is not stored: it follows from these dates, so it is right even when
+/// no worker runs. The row is locked for every change and whenever something counts against a limit.
+model TenantSubscription {
+  tenantId          String           @id @map("tenant_id") @db.Uuid
+  planId            String           @map("plan_id") @db.Uuid
+  interval          BillingInterval  @default(MONTH)
+  isTrial           Boolean          @default(true) @map("is_trial")
+  /// Start of the unbroken run of paid periods. Only these count for the credit of an upgrade.
+  startedAt         DateTime         @default(now()) @map("started_at") @db.Timestamptz(3)
+  periodEnd         DateTime         @map("period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd Boolean          @default(false) @map("cancel_at_period_end")
+  /// The change that waits for the end of the period.
+  nextPlanId        String?          @map("next_plan_id") @db.Uuid
+  nextInterval      BillingInterval? @map("next_interval")
+  /// The last email about this period: ENDING, PAST_DUE or ENDED.
+  lastNotice        String?          @map("last_notice") @db.VarChar(20)
+  billingName       String?          @map("billing_name") @db.VarChar(160)
+  billingPhone      String?          @map("billing_phone") @db.VarChar(30)
+  billingAddress    String?          @map("billing_address") @db.VarChar(200)
+  billingCity       String?          @map("billing_city") @db.VarChar(100)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan      @relation("current", fields: [planId], references: [id], onDelete: Restrict)
+  nextPlan SubscriptionPlan?     @relation("next", fields: [nextPlanId], references: [id], onDelete: Restrict)
+  invoices SubscriptionInvoice[]
+
+  @@index([periodEnd])
+  @@map("tenant_subscriptions")
+}
+
+/// What a business owes the platform. At most one is open. Plan and price are copied, so later
+/// changes of the plan do not alter it.
+model SubscriptionInvoice {
+  id          String                    @id @default(uuid(7)) @db.Uuid
+  number      Int                       @unique @default(autoincrement())
+  tenantId    String                    @map("tenant_id") @db.Uuid
+  kind        SubscriptionInvoiceKind
+  status      SubscriptionInvoiceStatus @default(OPEN)
+  planId      String                    @map("plan_id") @db.Uuid
+  planName    String                    @map("plan_name") @db.VarChar(60)
+  interval    BillingInterval
+  currency    String                    @db.Char(3)
+  price       Decimal                   @db.Decimal(19, 4)
+  /// What was left of the period that an upgrade replaces.
+  credit      Decimal                   @default(0) @db.Decimal(19, 4)
+  total       Decimal                   @db.Decimal(19, 4)
+  dueAt       DateTime                  @map("due_at") @db.Timestamptz(3)
+  /// The time it bought, known once it is paid.
+  periodStart DateTime?                 @map("period_start") @db.Timestamptz(3)
+  periodEnd   DateTime?                 @map("period_end") @db.Timestamptz(3)
+  paidAt      DateTime?                 @map("paid_at") @db.Timestamptz(3)
+  billedTo    String?                   @map("billed_to") @db.VarChar(600)
+  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  subscription TenantSubscription    @relation(fields: [tenantId], references: [tenantId], onDelete: Restrict)
+  plan         SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments     SubscriptionPayment[]
+
+  @@unique([tenantId, id])
+  @@index([status, dueAt])
+  @@map("subscription_invoices")
+}
+
+/// One attempt to pay an invoice online, or a payment that the platform recorded by hand.
+model SubscriptionPayment {
+  id                    String                    @id @default(uuid(7)) @db.Uuid
+  tenantId              String                    @map("tenant_id") @db.Uuid
+  invoiceId             String                    @map("invoice_id") @db.Uuid
+  /// Null for a payment that was recorded by hand.
+  provider              PaymentProvider?
+  isLive                Boolean                   @default(true) @map("is_live")
+  merchantId            String?                   @map("merchant_id") @db.VarChar(100)
+  /// Our random name for the attempt at the provider, or the number of the bank transfer.
+  reference             String                    @unique @db.VarChar(100)
+  status                SubscriptionPaymentStatus @default(PENDING)
+  amount                Decimal                   @db.Decimal(19, 4)
+  currency              String                    @db.Char(3)
+  redirectUrl           String?                   @map("redirect_url") @db.VarChar(1000)
+  providerTransactionId String?                   @map("provider_transaction_id") @db.VarChar(100)
+  channel               String?                   @db.VarChar(100)
+  note                  String?                   @db.VarChar(500)
+  checkedAt             DateTime?                 @map("checked_at") @db.Timestamptz(3)
+  createdAt             DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invoice SubscriptionInvoice @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, invoiceId])
+  @@index([status, createdAt])
+  @@map("subscription_payments")
 }

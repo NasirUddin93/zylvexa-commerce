@@ -35,6 +35,14 @@ A fake SSLCommerz runs on your computer. No real money moves.
 
 It forgets everything when it stops, so pay before you restart it.
 
+To pay for a subscription with it, also set `BILLING_SSLCOMMERZ_STORE_ID=teststore` and
+`BILLING_SSLCOMMERZ_PASSWORD=testpass` in `.env`. The demo shop starts with a 14-day trial. When it has ended, choose
+a plan under Subscription, or give yourself more time:
+
+```sql
+UPDATE tenant_subscriptions SET period_end = now() + interval '1 year';
+```
+
 ## A courier without an account
 
 A fake Steadfast runs on your computer. No real parcel is sent. **Without the first step, bookings go to

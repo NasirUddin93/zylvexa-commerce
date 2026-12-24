@@ -9,6 +9,7 @@ import { assertCanGrant } from '../roles/permission-policy';
 import { RolesService } from '../roles/roles.service';
 import { type CreateInvitationDto } from './dto/tenant.dto';
 import { MembersService } from './members.service';
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 
 const INVITATION_TTL_MS = 7 * 24 * 3600 * 1000;
 
@@ -20,6 +21,7 @@ export class InvitationsService {
     private readonly members: MembersService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async create(ctx: TenantContext, dto: CreateInvitationDto) {
@@ -41,6 +43,7 @@ export class InvitationsService {
         where: { tenantId: ctx.tenantId, email: dto.email, acceptedAt: null, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      await this.entitlements.assertRoom(tx, ctx.tenantId, 'users');
       const invitation = await tx.invitation.create({
         data: {
           tenantId: ctx.tenantId,
@@ -148,6 +151,7 @@ export class InvitationsService {
         where: { tenantId_userId: { tenantId: invitation.tenantId, userId: user.userId } },
       });
       if (existing) throw AppException.conflict('You are already a member of this business');
+      await this.entitlements.assertRoom(tx, invitation.tenantId, 'users');
 
       // Roles/branches may have been deleted since the invitation was sent: keep only valid ones.
       const roles = await tx.role.findMany({

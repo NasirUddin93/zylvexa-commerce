@@ -24,6 +24,9 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { PaymentsProcessor } from './modules/payments/payments.processor';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
 import { ShipmentsProcessor } from './modules/shipments/shipments.processor';
+import { EntitlementsModule } from './modules/subscriptions/entitlements.module';
+import { SubscriptionsProcessor } from './modules/subscriptions/subscriptions.processor';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 
 /**
@@ -41,11 +44,13 @@ import { TenantsModule } from './modules/tenants/tenants.module';
     // Services that the worker shares with the API count events.
     MetricsModule,
     AuditLogsModule,
+    EntitlementsModule,
     QueueModule,
     TenantsModule,
     InventoryModule,
     PaymentsModule,
     ShipmentsModule,
+    SubscriptionsModule,
   ],
   providers: [
     MailService,
@@ -59,6 +64,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
     MaintenanceProcessor,
     PaymentsProcessor,
     ShipmentsProcessor,
+    SubscriptionsProcessor,
   ],
 })
 export class WorkerModule {}

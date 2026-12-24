@@ -15,6 +15,7 @@ import {
   TENANT_SLUG_RE,
   type UpdateTenantDto,
 } from './dto/tenant.dto';
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 
 /** Slugs that would collide with platform subdomains. */
 const RESERVED_SLUGS = new Set([
@@ -60,10 +61,11 @@ export class TenantsService {
     private readonly roles: RolesService,
     private readonly audit: AuditService,
     private readonly cache: CacheService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   /**
-   * Provisions a business: tenant, system roles, owner membership, a default branch and warehouse,
+   * Provisions a business: tenant, trial subscription, system roles, owner membership, a default branch and warehouse,
    * all in one transaction.
    */
   async create(user: AuthUser, dto: CreateTenantDto) {
@@ -84,6 +86,7 @@ export class TenantsService {
           timezone: dto.timezone ?? 'Asia/Dhaka',
         },
       });
+      await this.entitlements.startTrial(tx, tenant.id);
       const roleIds = await this.roles.createSystemRoles(tx, tenant.id);
       const branch = await tx.branch.create({
         data: { tenantId: tenant.id, name: 'Main Branch', code: 'MAIN' },
@@ -183,19 +186,46 @@ export class TenantsService {
   }
 
   async addDomain(ctx: TenantContext, dto: AddDomainDto) {
-    const domain = await this.prisma.tenantDomain.create({
-      data: { tenantId: ctx.tenantId, domain: dto.domain, verificationToken: randomToken(24) },
-    });
-    await this.audit.record({
-      action: 'tenant.domain_added',
-      entityType: 'tenant_domain',
-      entityId: domain.id,
-      metadata: { domain: dto.domain },
+    const domain = await this.prisma.transaction(async (tx) => {
+      await this.entitlements.assertRoom(tx, ctx.tenantId, 'domains');
+      const created = await tx.tenantDomain.create({
+        data: { tenantId: ctx.tenantId, domain: dto.domain, verificationToken: randomToken(24) },
+      });
+      await this.audit.record(
+        {
+          action: 'tenant.domain_added',
+          entityType: 'tenant_domain',
+          entityId: created.id,
+          metadata: { domain: dto.domain },
+        },
+        tx,
+      );
+      return created;
     });
     return {
       ...domain,
       instructions: `Create a DNS TXT record "_zylvexa.${domain.domain}" with value "zylvexa-verify=${domain.verificationToken}", then call verify.`,
     };
+  }
+
+  /** The store keeps its address at the platform. The domain stops working within a minute. */
+  async removeDomain(ctx: TenantContext, id: string): Promise<void> {
+    const domain = await this.prisma.tenantDomain.findFirst({
+      where: { id, tenantId: ctx.tenantId },
+    });
+    if (!domain) throw AppException.notFound('Domain');
+    await this.prisma.transaction(async (tx) => {
+      await tx.tenantDomain.delete({ where: { id } });
+      await this.audit.record(
+        {
+          action: 'tenant.domain_removed',
+          entityType: 'tenant_domain',
+          entityId: id,
+          metadata: { domain: domain.domain },
+        },
+        tx,
+      );
+    });
   }
 
   /** Verifies domain ownership via DNS TXT record; unverified domains never resolve a storefront. */

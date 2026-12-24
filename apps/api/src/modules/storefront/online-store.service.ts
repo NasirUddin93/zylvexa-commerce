@@ -10,10 +10,12 @@ import { CacheService } from '../../infrastructure/cache/cache.service';
 import { AuditService } from '../audit-logs/audit.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { type DeliveryZoneInputDto, type UpdateOnlineStoreDto } from './dto/online-store.dto';
+import { isReadOnly, subscriptionState } from '../subscriptions/subscription-state';
 
 const storeInclude = {
   warehouse: { select: { isActive: true } },
   zones: { orderBy: { name: 'asc' } },
+  tenant: { select: { subscription: true } },
 } satisfies Prisma.OnlineStoreSettingsInclude;
 
 export type OnlineStore = Prisma.OnlineStoreSettingsGetPayload<{ include: typeof storeInclude }>;
@@ -46,7 +48,10 @@ export class OnlineStoreService {
   ) {}
 
   static isOpen(store: OnlineStore | null): store is OnlineStore {
-    return !!store && store.acceptsOrders && store.warehouse.isActive;
+    if (!store?.acceptsOrders || !store.warehouse.isActive) return false;
+    // Nobody could handle the orders of a business that can only be viewed.
+    const { subscription } = store.tenant;
+    return !!subscription && !isReadOnly(subscriptionState(subscription).status);
   }
 
   /** Settings of a tenant, or null when the online store was never set up. */

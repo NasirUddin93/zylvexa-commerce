@@ -36,6 +36,8 @@ import { RolesModule } from './modules/roles/roles.module';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
+import { EntitlementsModule } from './modules/subscriptions/entitlements.module';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { UsersModule } from './modules/users/users.module';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
@@ -65,6 +67,7 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
     OutboxModule,
     MetricsModule,
     AuditLogsModule,
+    EntitlementsModule,
     HealthModule,
     AuthModule,
     UsersModule,
@@ -85,6 +88,7 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
     ShipmentsModule,
     ReturnsModule,
     ReportsModule,
+    SubscriptionsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

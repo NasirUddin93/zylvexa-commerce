@@ -30,11 +30,11 @@ export async function createTestApp(): Promise<TestContext> {
   return { app, prisma, http: () => request(app.getHttpServer()) };
 }
 
-/** Truncates business tables (keeps migrations and the permission catalog). */
+/** Truncates business tables (keeps migrations, the permission catalog and the plans). */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public'
-    AND tablename NOT IN ('_prisma_migrations', 'permissions')`;
+    AND tablename NOT IN ('_prisma_migrations', 'permissions', 'subscription_plans')`;
   if (tables.length) {
     await prisma.$executeRawUnsafe(
       `TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`,

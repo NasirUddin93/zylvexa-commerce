@@ -51,6 +51,13 @@ export const envSchema = z.object({
     .default(''),
   /** The provider's test system. Point it at a fake one to work offline. */
   SSLCOMMERZ_SANDBOX_URL: z.string().url().default('https://sandbox.sslcommerz.com'),
+  /** The platform's own SSLCommerz store, on which businesses pay for their subscription. */
+  BILLING_SSLCOMMERZ_STORE_ID: z.string().default(''),
+  BILLING_SSLCOMMERZ_PASSWORD: z.string().default(''),
+  /** False: the sandbox, in which no real money moves. */
+  BILLING_SSLCOMMERZ_LIVE: bool.prefault('false'),
+  /** How to pay another way, such as a bank account. Owners see it next to an open invoice. */
+  BILLING_INSTRUCTIONS: z.string().max(500).default(''),
   STEADFAST_API_URL: z.string().url().default('https://portal.packzy.com/api/v1'),
 
   SMTP_HOST: z.string().default('localhost'),

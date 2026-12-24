@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type PermissionKey } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { PrismaService } from '../../database/prisma.service';
+import { subscriptionState, toStateDto } from '../subscriptions/subscription-state';
 
 /**
  * Builds the authorization context for (user, tenant) from the database on every request,
@@ -33,9 +34,12 @@ export class MembershipResolver {
           },
         },
         branches: { select: { branchId: true } },
+        tenant: { select: { subscription: true } },
       },
     });
     if (!membership) return null;
+    const { subscription } = membership.tenant;
+    if (!subscription) throw new Error(`Business ${tenantId} has no subscription`);
 
     const permissions = new Set<PermissionKey>();
     let allBranches = false;
@@ -51,6 +55,7 @@ export class MembershipResolver {
       permissions,
       allBranches,
       branchIds: membership.branches.map((b) => b.branchId),
+      subscription: toStateDto(subscriptionState(subscription)),
     };
   }
 }

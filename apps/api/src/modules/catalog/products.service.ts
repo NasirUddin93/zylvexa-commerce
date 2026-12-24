@@ -17,6 +17,7 @@ import {
   type UpdateVariantDto,
   type VariantInputDto,
 } from './dto/catalog.dto';
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 
 @Injectable()
 export class ProductsService {
@@ -24,6 +25,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly cache: CacheService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async list(ctx: TenantContext, q: ListProductsDto): Promise<Paginated<ProductDto>> {
@@ -73,6 +75,7 @@ export class ProductsService {
     const slug = dto.slug ?? (await this.uniqueSlug(ctx, dto.name));
 
     const product = await this.prisma.transaction(async (tx) => {
+      await this.entitlements.assertRoom(tx, ctx.tenantId, 'products');
       const created = await tx.product.create({
         data: {
           tenantId: ctx.tenantId,
@@ -119,6 +122,9 @@ export class ProductsService {
     const before = await this.get(ctx, id);
     await this.assertRefs(ctx, dto.categoryId, dto.brandId);
     const product = await this.prisma.transaction(async (tx) => {
+      if (before.status === 'ARCHIVED' && dto.status && dto.status !== 'ARCHIVED') {
+        await this.entitlements.assertRoom(tx, ctx.tenantId, 'products');
+      }
       const updated = await tx.product.update({
         where: { id },
         data: {

@@ -6,6 +6,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
 import { assertCanGrant } from '../roles/permission-policy';
 import { RolesService } from '../roles/roles.service';
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 
 const memberInclude = {
   user: { select: { email: true, name: true } },
@@ -30,6 +31,7 @@ export class MembersService {
     private readonly prisma: PrismaService,
     private readonly roles: RolesService,
     private readonly audit: AuditService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async list(ctx: TenantContext): Promise<MemberDto[]> {
@@ -49,6 +51,9 @@ export class MembersService {
     const member = await this.loadManageable(ctx, memberId);
     if (status === 'SUSPENDED') await this.assertNotLastOwner(ctx.tenantId, member.id);
     return this.prisma.transaction(async (tx) => {
+      if (status === 'ACTIVE' && member.status !== 'ACTIVE') {
+        await this.entitlements.assertRoom(tx, ctx.tenantId, 'users');
+      }
       const updated = await tx.tenantMembership.update({
         where: { id: member.id },
         data: { status },

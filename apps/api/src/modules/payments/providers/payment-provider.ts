@@ -1,8 +1,7 @@
 import { type AddressDto, type PaymentProvider } from '@zylvexa/contracts';
 
-/** A business's own account at a provider, with its password in the clear. Never log it. */
+/** An account at a provider: a business's own, or the platform's for subscriptions, with its password in the clear. Never log it. */
 export interface MerchantAccount {
-  tenantId: string;
   provider: PaymentProvider;
   isLive: boolean;
   merchantId: string;
@@ -14,10 +13,12 @@ export interface PaymentRequest {
   reference: string;
   amount: string;
   currency: string;
-  orderNumber: string;
+  /** What is paid for, as shown on the payment page. */
+  description: string;
+  category: string;
   itemCount: number;
   customer: { name: string; email: string; phone: string };
-  address: AddressDto;
+  address: Pick<AddressDto, 'line1' | 'city' | 'postalCode' | 'countryCode'>;
   /** Where the shopper's browser goes afterwards, whatever the result. */
   returnUrl: string;
   /** Where the provider reports the result, server to server. */

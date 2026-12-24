@@ -14,5 +14,8 @@ process.env.STOREFRONT_ROOT_DOMAIN = 'zylvexa.test';
 process.env.APP_PUBLIC_URL = 'http://admin.zylvexa.test';
 process.env.API_PUBLIC_URL = 'http://api.zylvexa.test';
 process.env.CREDENTIALS_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-process.env.SSLCOMMERZ_SANDBOX_URL = 'http://127.0.0.1:4598';
+// Test runs at the same time on one computer need a port each.
+process.env.SSLCOMMERZ_SANDBOX_URL = `http://127.0.0.1:${process.env.TEST_GATEWAY_PORT ?? 4598}`;
+process.env.BILLING_SSLCOMMERZ_STORE_ID = 'teststore';
+process.env.BILLING_SSLCOMMERZ_PASSWORD = 'testpass';
 process.env.STEADFAST_API_URL = 'http://127.0.0.1:4597';

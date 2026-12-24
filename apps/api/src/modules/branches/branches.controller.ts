@@ -1,7 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@zylvexa/contracts';
-import { CurrentTenant, RequirePermissions } from '../../common/decorators/auth.decorators';
+import {
+  CurrentTenant,
+  RequirePermissions,
+  WorksWithoutSubscription,
+} from '../../common/decorators/auth.decorators';
 import { ResponseMessage } from '../../common/decorators/http.decorators';
 import { type TenantContext } from '../../common/context/tenant-context';
 import { BranchesService } from './branches.service';
@@ -32,6 +36,7 @@ export class BranchesController {
   }
 
   @Patch(':id')
+  @WorksWithoutSubscription()
   @RequirePermissions(PERMISSIONS.BRANCHES_MANAGE)
   @ResponseMessage('Branch updated')
   update(

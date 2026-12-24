@@ -11,7 +11,11 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@zylvexa/contracts';
-import { CurrentTenant, RequirePermissions } from '../../common/decorators/auth.decorators';
+import {
+  CurrentTenant,
+  RequirePermissions,
+  WorksWithoutSubscription,
+} from '../../common/decorators/auth.decorators';
 import { ResponseMessage } from '../../common/decorators/http.decorators';
 import { type TenantContext } from '../../common/context/tenant-context';
 import {
@@ -73,6 +77,7 @@ export class ProductsController {
 
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.PRODUCTS_DELETE)
+  @WorksWithoutSubscription()
   @ResponseMessage('Product archived')
   async archive(@CurrentTenant() ctx: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
     await this.products.archive(ctx, id);

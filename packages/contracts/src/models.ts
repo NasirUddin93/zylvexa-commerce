@@ -26,6 +26,12 @@ import type {
   SupplierReturnReason,
   TransferStatus,
   SalesChannel,
+  BillingInterval,
+  PlanChange,
+  PlanLimit,
+  SubscriptionInvoiceKind,
+  SubscriptionInvoiceStatus,
+  SubscriptionStatus,
 } from './enums';
 import type { PermissionKey } from './permissions';
 
@@ -67,7 +73,92 @@ export interface MeDto {
     permissions: PermissionKey[];
     allBranches: boolean;
     branchIds: string[];
+    subscription: SubscriptionStateDto;
   } | null;
+}
+
+export interface SubscriptionStateDto {
+  status: SubscriptionStatus;
+  /** The end of the trial or of the period that is paid for. */
+  periodEnd: string;
+  /** From this moment the business can only be viewed, unless it is paid for. */
+  readOnlyFrom: string;
+}
+
+/** Null: no limit. */
+export type PlanLimitsDto = Record<PlanLimit, number | null>;
+
+export interface PlanOfferDto {
+  interval: BillingInterval;
+  price: DecimalString;
+  change: PlanChange;
+  /** What is left of the running period, for an UPGRADE. */
+  credit: DecimalString;
+  /** To pay now. */
+  total: DecimalString;
+}
+
+export interface SubscriptionPlanDto {
+  code: string;
+  name: string;
+  limits: PlanLimitsDto;
+  /** What the business has more of than this plan allows. It cannot be chosen until this is empty. */
+  exceeded: PlanLimit[];
+  offers: PlanOfferDto[];
+}
+
+export interface SubscriptionInvoiceDto {
+  id: string;
+  number: string;
+  status: SubscriptionInvoiceStatus;
+  kind: SubscriptionInvoiceKind;
+  planName: string;
+  interval: BillingInterval;
+  price: DecimalString;
+  credit: DecimalString;
+  /** total = price − credit */
+  total: DecimalString;
+  currency: string;
+  dueAt: string;
+  /** Known once it is paid. */
+  periodStart: string | null;
+  periodEnd: string | null;
+  paidAt: string | null;
+  /** Name and address of the business when it paid. */
+  billedTo: string | null;
+  createdAt: string;
+}
+
+/** Who the invoices are made out to. The payment provider also asks for it. */
+export interface BillingDetailsDto {
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+}
+
+export interface SubscriptionDto extends SubscriptionStateDto {
+  planCode: string;
+  planName: string;
+  interval: BillingInterval;
+  /** It ends at `periodEnd` and is not renewed. */
+  cancelAtPeriodEnd: boolean;
+  /** The change that waits for the end of the period. */
+  next: { planName: string; interval: BillingInterval } | null;
+  /** In force now: the lower limits of the current plan and of a plan that was chosen but not started. */
+  limits: PlanLimitsDto;
+  /** Pending invitations count as users. */
+  usage: Record<PlanLimit, number>;
+  currency: string;
+  openInvoice: SubscriptionInvoiceDto | null;
+  /** PENDING: a payment page is open. REVIEW: money arrived that Zylvexa has to look at. */
+  payment: 'NONE' | 'PENDING' | 'REVIEW';
+  billingDetails: BillingDetailsDto | null;
+  /** Null: the platform takes no online payments. */
+  onlinePayment: { isTest: boolean } | null;
+  /** How to pay otherwise, in the words of the platform. */
+  paymentInstructions: string | null;
+  plans: SubscriptionPlanDto[];
 }
 
 export interface MemberDto {

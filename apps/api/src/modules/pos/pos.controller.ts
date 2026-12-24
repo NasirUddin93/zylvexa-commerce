@@ -13,7 +13,11 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@zylvexa/contracts';
 import { type TenantContext } from '../../common/context/tenant-context';
-import { CurrentTenant, RequirePermissions } from '../../common/decorators/auth.decorators';
+import {
+  CurrentTenant,
+  RequirePermissions,
+  WorksWithoutSubscription,
+} from '../../common/decorators/auth.decorators';
 import { Idempotent, ResponseMessage } from '../../common/decorators/http.decorators';
 import {
   CashMovementDto,
@@ -118,6 +122,7 @@ export class PosController {
   }
 
   @Post('pos/sessions/:id/close')
+  @WorksWithoutSubscription()
   @HttpCode(HttpStatus.OK)
   @Idempotent()
   @RequirePermissions(PERMISSIONS.POS_SELL)

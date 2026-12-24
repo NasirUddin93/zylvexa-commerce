@@ -119,7 +119,7 @@ describe('Online payments (e2e)', () => {
     staff('post', `/orders/${id}/refunds`, { channel: 'PROVIDER', reason: 'Damaged', ...body }, as);
 
   beforeAll(async () => {
-    await gateway.listen(4598);
+    await gateway.listen(Number(new URL(process.env.SSLCOMMERZ_SANDBOX_URL!).port));
     t = await createTestApp();
     owner = await register(t, 'pay-owner');
     ownerB = await register(t, 'pay-owner-b');

@@ -6,6 +6,7 @@ export const QUEUES = {
   MAINTENANCE: 'maintenance-queue',
   PAYMENTS: 'payments-queue',
   SHIPPING: 'shipping-queue',
+  SUBSCRIPTIONS: 'subscriptions-queue',
   DEAD_LETTER: 'dead-letter-queue',
 } as const;
 

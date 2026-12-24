@@ -4,16 +4,17 @@ Multi-tenant SaaS commerce and business management platform: one account can run
 businesses, each with branches, warehouses, staff roles, a product catalog, a stock ledger and its
 own online store.
 
-> Status: **Phases 0–6 of [`plan.md`](plan.md) and the reports of Phase 7 are implemented**: foundation; authentication, tenants,
+> Status: **Phases 0–7 of [`plan.md`](plan.md) are implemented**: foundation; authentication, tenants,
 > RBAC, branches, audit; catalog and inventory; purchasing; point of sale; online orders with customer
 > accounts, cart, checkout and order tracking ([rules](docs/architecture/online-orders.md)); online
 > payments and refunds with SSLCommerz ([rules](docs/architecture/payments.md)); delivery zones, courier
 > bookings with Steadfast, and returns ([rules](docs/architecture/shipping-returns.md)); sales, profit,
-> payment and stock reports ([rules](docs/architecture/reports.md)).
+> payment and stock reports ([rules](docs/architecture/reports.md)); plans, trials, invoices and limits for the
+> businesses themselves ([rules](docs/architecture/subscriptions.md)).
 >
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
-> Not built yet: guest checkout, subscription billing (rest of Phase 7) and Phase 8.
+> Not built yet: guest checkout and Phase 8.
 
 ## Stack
 
@@ -71,7 +72,7 @@ verification and invitations appear in Mailpit at http://localhost:8025.
 ```bash
 pnpm lint && pnpm typecheck
 pnpm test                # unit tests
-pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront, online orders, payments and refunds, worker, paging)
+pnpm test:e2e            # API e2e against database zylvexa_test (auth, tenancy, RBAC, inventory concurrency, purchasing, POS, storefront, online orders, payments and refunds, subscriptions, worker, paging)
 ```
 
 ## Containers

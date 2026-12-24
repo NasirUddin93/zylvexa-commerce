@@ -284,6 +284,7 @@ export class AuthService {
           permissions: [...ctx.permissions].sort(),
           allBranches: ctx.allBranches,
           branchIds: [...ctx.branchIds],
+          subscription: ctx.subscription,
         };
       }
     }

@@ -130,7 +130,7 @@ export class PaymentAccountsService {
   private open(a: PaymentAccount): MerchantAccount {
     const { tenantId, provider, isLive, merchantId } = a;
     const secret = this.secrets.decrypt(a.secretEncrypted, this.context(tenantId));
-    return { tenantId, provider, isLive, merchantId, secret };
+    return { provider, isLive, merchantId, secret };
   }
 
   private context(tenantId: string): string {

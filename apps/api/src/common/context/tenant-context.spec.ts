@@ -6,6 +6,7 @@ import {
 } from './tenant-context';
 
 const ctx = (allBranches: boolean, branchIds: string[] = []): TenantContext => ({
+  subscription: { status: 'ACTIVE', periodEnd: '', readOnlyFrom: '' },
   tenantId: 't',
   membershipId: 'm',
   userId: 'u',

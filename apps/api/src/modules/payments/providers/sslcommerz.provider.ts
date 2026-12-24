@@ -86,8 +86,8 @@ export class SslcommerzProvider implements PaymentProviderAdapter {
         // They ship nothing, so they do not get the delivery address.
         shipping_method: 'NO',
         num_of_item: String(r.itemCount),
-        product_name: `Order ${r.orderNumber}`,
-        product_category: 'Online order',
+        product_name: cut(r.description, 255),
+        product_category: cut(r.category, 50),
         product_profile: 'general',
       },
     });

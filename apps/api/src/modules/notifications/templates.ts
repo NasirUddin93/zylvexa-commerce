@@ -3,6 +3,7 @@ import {
   type OrderStatus,
   type ShipmentTrackingDto,
 } from '@zylvexa/contracts';
+import { type SubscriptionNotice } from '../subscriptions/subscription-notices.service';
 
 /** Plain, dependency-free email templates. User-controlled values are escaped in HTML. */
 const esc = (s: string) =>
@@ -22,6 +23,12 @@ function layout(
     : '';
   const items = list.length ? `<ul>${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
   return `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto"><h2>${esc(title)}</h2><p>${esc(body)}</p>${items}${button}<p style="color:#94a3b8;font-size:12px">Zylvexa Commerce</p></div>`;
+}
+
+interface SubscriptionMail {
+  number: string;
+  plan: string;
+  total: string;
 }
 
 /** Steps a customer wants to hear about. Internal steps such as packing send no email. */
@@ -68,6 +75,51 @@ export const templates = {
       { href: link, label: 'Accept invitation' },
     ),
   }),
+  subscriptionPaid: (business: string, i: SubscriptionMail, until: string, link: string) => {
+    const body = `We received ${i.total} for ${business}. The ${i.plan} plan is paid until ${until}. The invoice number is ${i.number}.`;
+    return {
+      subject: `${business}: subscription paid`,
+      text: `${body}\n\n${link}`,
+      html: layout('Thank you for your payment', body, { href: link, label: 'Open the invoice' }),
+    };
+  },
+  subscriptionNotice: (
+    business: string,
+    notice: SubscriptionNotice,
+    s: { isTrial: boolean; periodEnd: string; readOnlyFrom: string; invoice?: SubscriptionMail },
+    link: string,
+  ) => {
+    const pay = s.invoice
+      ? ` Pay invoice ${s.invoice.number} of ${s.invoice.total} for the ${s.invoice.plan} plan to go on.`
+      : ' Choose a plan to go on.';
+    const readOnly =
+      'you can only view your data and your online store takes no orders. Nothing is deleted.';
+    const news = {
+      ENDING: s.isTrial
+        ? {
+            subject: 'the free trial ends soon',
+            body: `The free trial of ${business} ends on ${s.periodEnd}. After that, ${readOnly}`,
+          }
+        : {
+            subject: 'time to renew the subscription',
+            body: `The subscription of ${business} is paid until ${s.periodEnd}.`,
+          },
+      PAST_DUE: {
+        subject: 'the subscription payment is late',
+        body: `The subscription of ${business} ended on ${s.periodEnd}. Everything still works until ${s.readOnlyFrom}. After that, ${readOnly}`,
+      },
+      ENDED: {
+        subject: 'the subscription has ended',
+        body: `The subscription of ${business} has ended. From now on, ${readOnly}`,
+      },
+    }[notice];
+    const body = news.body + pay;
+    return {
+      subject: `${business}: ${news.subject}`,
+      text: `${body}\n\n${link}`,
+      html: layout(`Subscription of ${business}`, body, { href: link, label: 'Open Subscription' }),
+    };
+  },
   lowStock: (sku: string, warehouse: string, available: number, threshold: number) => ({
     subject: `Low stock: ${sku} in ${warehouse}`,
     text: `${sku} has ${available} unit(s) available in ${warehouse} (threshold ${threshold}).`,

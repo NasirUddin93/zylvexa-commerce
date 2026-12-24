@@ -104,7 +104,8 @@ export class PaymentsService {
         reference: attempt.reference,
         amount: attempt.amount.toFixed(),
         currency: attempt.currency,
-        orderNumber: order.number,
+        description: `Order ${order.number}`,
+        category: 'Online order',
         itemCount: order.items.reduce((count, i) => count + i.quantity, 0),
         customer: {
           name: order.customer.name,

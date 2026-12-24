@@ -18,6 +18,7 @@ import {
   CurrentUser,
   RequirePermissions,
   TenantScoped,
+  WorksWithoutSubscription,
 } from '../../common/decorators/auth.decorators';
 import { ResponseMessage } from '../../common/decorators/http.decorators';
 import { type AuthUser, type TenantContext } from '../../common/context/tenant-context';
@@ -110,6 +111,15 @@ export class TenantsController {
     return this.tenants.verifyDomain(ctx, id);
   }
 
+  @Delete('current/domains/:id')
+  @RequirePermissions(PERMISSIONS.TENANT_MANAGE)
+  @WorksWithoutSubscription()
+  @ResponseMessage('Domain removed')
+  async removeDomain(@CurrentTenant() ctx: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.tenants.removeDomain(ctx, id);
+    return null;
+  }
+
   /** Path-addressed read; membership is still verified (never trust the id alone). */
   @Get(':tenantId')
   async get(@CurrentUser() user: AuthUser, @Param('tenantId', ParseUUIDPipe) tenantId: string) {
@@ -140,6 +150,7 @@ export class MembersController {
   }
 
   @Patch('members/:id/status')
+  @WorksWithoutSubscription()
   @RequirePermissions(PERMISSIONS.MEMBERS_MANAGE)
   @ResponseMessage('Member status updated')
   updateStatus(
@@ -186,6 +197,7 @@ export class MembersController {
   }
 
   @Delete('invitations/:id')
+  @WorksWithoutSubscription()
   @RequirePermissions(PERMISSIONS.MEMBERS_INVITE)
   @ResponseMessage('Invitation revoked')
   async revoke(@CurrentTenant() ctx: TenantContext, @Param('id', ParseUUIDPipe) id: string) {

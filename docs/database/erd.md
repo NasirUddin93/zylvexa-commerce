@@ -81,6 +81,11 @@ erDiagram
   OrderItem ||--o{ OrderReturnItem : "returned as"
   OrderReturn ||--o{ Refund : "refunded by"
   ProductVariant ||--o{ OrderItem : "ordered as"
+  Tenant ||--|| TenantSubscription : "pays for"
+  SubscriptionPlan ||--o{ TenantSubscription : "is used by"
+  TenantSubscription ||--o{ SubscriptionInvoice : "is billed with"
+  SubscriptionPlan ||--o{ SubscriptionInvoice : "sold on"
+  SubscriptionInvoice ||--o{ SubscriptionPayment : "paid by"
   Tenant ||--o{ AuditLog : records
   Tenant ||--o{ OutboxEvent : emits
 ```

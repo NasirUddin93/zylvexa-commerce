@@ -182,3 +182,36 @@ export type CartIssue = (typeof CART_ISSUES)[number];
 
 export const SALES_CHANNELS = ['POS', 'ONLINE'] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
+
+/**
+ * TRIALING and ACTIVE: everything works. PAST_DUE: everything still works, for a few days.
+ * SUSPENDED (not paid) and CANCELLED (ended by the owner): the business can only be viewed.
+ */
+export const SUBSCRIPTION_STATUSES = [
+  'TRIALING',
+  'ACTIVE',
+  'PAST_DUE',
+  'SUSPENDED',
+  'CANCELLED',
+] as const;
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+
+export const BILLING_INTERVALS = ['MONTH', 'YEAR'] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
+
+/** What a subscription plan limits. */
+export const PLAN_LIMITS = ['branches', 'users', 'products', 'domains'] as const;
+export type PlanLimit = (typeof PLAN_LIMITS)[number];
+
+export const SUBSCRIPTION_INVOICE_STATUSES = ['OPEN', 'PAID', 'VOID'] as const;
+export type SubscriptionInvoiceStatus = (typeof SUBSCRIPTION_INVOICE_STATUSES)[number];
+
+/** NEW: the first period, or a fresh start after it ended. UPGRADE: replaces the running period. */
+export const SUBSCRIPTION_INVOICE_KINDS = ['NEW', 'RENEWAL', 'UPGRADE'] as const;
+export type SubscriptionInvoiceKind = (typeof SUBSCRIPTION_INVOICE_KINDS)[number];
+
+/**
+ * What choosing a plan does. PAY: an invoice that starts it. UPGRADE: an invoice less what is left
+ * of the running period. AT_RENEWAL: it changes when the running period ends. KEEP: no change.
+ */
+export type PlanChange = 'PAY' | 'UPGRADE' | 'AT_RENEWAL' | 'KEEP';

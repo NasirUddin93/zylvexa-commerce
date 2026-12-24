@@ -6,7 +6,6 @@ import { SslcommerzProvider } from './sslcommerz.provider';
 
 /** The example message and public test password from SSLCommerz's own Python library. */
 const ACCOUNT: MerchantAccount = {
-  tenantId: 'tenant',
   provider: 'SSLCOMMERZ',
   isLive: false,
   merchantId: 'test_testemi',

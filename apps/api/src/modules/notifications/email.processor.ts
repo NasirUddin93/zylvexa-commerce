@@ -1,6 +1,6 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { type Prisma } from '@prisma/client';
+import { type Prisma, type SubscriptionInvoice } from '@prisma/client';
 import { type OrderStatus } from '@zylvexa/contracts';
 import { formatMoney } from '@zylvexa/shared-utils';
 import { type Job } from 'bullmq';
@@ -12,6 +12,9 @@ import { DeadLetterService } from '../../infrastructure/queue/dead-letter.servic
 import { QUEUES } from '../../infrastructure/queue/queue.constants';
 import { UserTokensService } from '../auth/user-tokens.service';
 import { CustomerPasswordResetsService } from '../customers/customer-password-resets.service';
+import { type SubscriptionNotice } from '../subscriptions/subscription-notices.service';
+import { subscriptionState } from '../subscriptions/subscription-state';
+import { invoiceNumber } from '../subscriptions/subscription.mapper';
 import { InvitationsService } from '../tenants/invitations.service';
 import { NotificationLogService } from './notification-log.service';
 import { templates } from './templates';
@@ -164,6 +167,59 @@ export class EmailProcessor extends WorkerHost {
         }
         if (!mail) return 'skipped';
         message = { to: order.customer.email, template: type.replace(/[._]/g, '-'), ...mail };
+        break;
+      }
+      case 'subscription.paid':
+      case 'subscription.notice': {
+        const user = await this.prisma.user.findUnique({ where: { id: String(payload.userId) } });
+        const subscription =
+          tenantId &&
+          (await this.prisma.tenantSubscription.findUnique({
+            where: { tenantId },
+            include: { tenant: { select: { name: true, timezone: true } } },
+          }));
+        if (user?.status !== 'ACTIVE' || !subscription) return 'skipped';
+        const { name: business, timezone } = subscription.tenant;
+        const day = (date: Date) =>
+          date.toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: timezone });
+        const about = (i: SubscriptionInvoice) => ({
+          number: invoiceNumber(i.number),
+          plan: i.planName,
+          total: formatMoney(i.total.toFixed(), i.currency),
+        });
+        let mail: ReturnType<typeof templates.subscriptionPaid>;
+        if (type === 'subscription.paid') {
+          const invoice = await this.prisma.subscriptionInvoice.findFirst({
+            where: { id: String(payload.invoiceId), tenantId, status: 'PAID' },
+          });
+          if (!invoice) return 'skipped';
+          const link = `${base}/subscription/invoices/${invoice.id}?business=${tenantId}`;
+          mail = templates.subscriptionPaid(
+            business,
+            about(invoice),
+            day(invoice.periodEnd!),
+            link,
+          );
+        } else {
+          // Paid or cancelled since: the warning is no longer true.
+          if (subscription.lastNotice !== payload.notice) return 'skipped';
+          const invoice = await this.prisma.subscriptionInvoice.findFirst({
+            where: { tenantId, status: 'OPEN' },
+          });
+          const { periodEnd, readOnlyFrom } = subscriptionState(subscription);
+          mail = templates.subscriptionNotice(
+            business,
+            payload.notice as SubscriptionNotice,
+            {
+              isTrial: subscription.isTrial,
+              periodEnd: day(periodEnd),
+              readOnlyFrom: day(readOnlyFrom),
+              invoice: invoice ? about(invoice) : undefined,
+            },
+            `${base}/subscription?business=${tenantId}`,
+          );
+        }
+        message = { to: user.email, template: type.replace(/[._]/g, '-'), ...mail };
         break;
       }
       default:

@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import { type PermissionKey } from '@zylvexa/contracts';
+import { type PermissionKey, type SubscriptionStateDto } from '@zylvexa/contracts';
 import { AppException } from '../errors/app.exception';
 
 /** Authenticated identity, attached to the request by the JWT strategy. */
@@ -22,6 +22,7 @@ export interface TenantContext {
   allBranches: boolean;
   /** Explicit branch grants (ignored when allBranches is true). */
   branchIds: readonly string[];
+  subscription: SubscriptionStateDto;
 }
 
 export function hasPermission(ctx: TenantContext, permission: PermissionKey): boolean {

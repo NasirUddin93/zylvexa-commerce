@@ -12,6 +12,7 @@ import { type AuthUser, type TenantContext } from '../context/tenant-context';
 export const IS_PUBLIC_KEY = 'zylvexa:isPublic';
 export const TENANT_SCOPED_KEY = 'zylvexa:tenantScoped';
 export const PERMISSIONS_KEY = 'zylvexa:permissions';
+export const WITHOUT_SUBSCRIPTION_KEY = 'zylvexa:worksWithoutSubscription';
 
 /** Opts a route out of authentication. */
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
@@ -34,6 +35,12 @@ export function RequirePermissions(...permissions: PermissionKey[]) {
 }
 
 export const TenantScoped = () => RequirePermissions();
+
+/**
+ * Keeps a changing route open after the subscription of the business has ended, when it can only be
+ * viewed: for paying, for finishing a day at the till, and for removing what is over a plan's limits.
+ */
+export const WorksWithoutSubscription = () => SetMetadata(WITHOUT_SUBSCRIPTION_KEY, true);
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {
   return ctx.switchToHttp().getRequest().user as AuthUser;

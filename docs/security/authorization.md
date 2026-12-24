@@ -24,5 +24,8 @@
 - **Refunds** need `orders.refund` as well as `orders.read`.
 - **Reports** need `reports.view`, and the customer report also `customers.read`. Branch-limited members see only
   their branches. Every CSV download is written to the audit log.
+- **Subscription** needs `subscription.manage`; of the system roles only Owner has it. After the subscription has ended, changing
+  requests get 402 whatever the role, except on routes marked `@WorksWithoutSubscription()`
+  ([rules](../architecture/subscriptions.md)).
 - **Storefront customers** are not members and hold no permissions. `@CustomerRoute()` replaces the staff
   guards on their routes, and services filter by tenant **and** customer.

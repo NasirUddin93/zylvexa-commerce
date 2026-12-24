@@ -5,6 +5,10 @@
    store, not files in the repo. The API refuses to start in production with placeholder secrets.
    For online payments and courier bookings also set `CREDENTIALS_ENCRYPTION_KEY` (keep a copy outside the database backups)
    and `API_PUBLIC_URL`, the address at which payment providers reach the API.
+   For subscriptions set `BILLING_SSLCOMMERZ_*` with the platform's own store and `BILLING_SSLCOMMERZ_LIVE=true`, or
+   `BILLING_INSTRUCTIONS` with another way to pay. Check the prices in `subscription_plans` first: the ones that
+   come with the migration are examples ([how](../architecture/subscriptions.md)). Every existing business gets a
+   14-day trial when the migration runs, and becomes read-only after it unless it pays.
 3. Build images (`apps/*/Dockerfile`), push to a registry, tag with the git SHA.
 4. Take a backup, then run migrations: `docker compose --profile app run --rm migrate`.
 5. Start/roll `api` and `worker` (same image, different command), then `admin` and `storefront`.

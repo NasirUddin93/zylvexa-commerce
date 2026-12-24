@@ -15,6 +15,7 @@ describe('EmailProcessor', () => {
   const findShipment = jest.fn();
   const findReturn = jest.fn();
   const findCustomer = jest.fn();
+  const findSubscription = jest.fn();
   const issue = jest.fn();
   const send = jest.fn();
   const record = jest.fn();
@@ -24,6 +25,16 @@ describe('EmailProcessor', () => {
       shipment: { findFirst: findShipment },
       orderReturn: { findFirst: findReturn },
       customer: { findFirst: findCustomer },
+      user: { findUnique: async () => ({ email: 'owner@example.com', status: 'ACTIVE' }) },
+      tenantSubscription: { findUnique: findSubscription },
+      subscriptionInvoice: {
+        findFirst: async () => ({
+          number: 7,
+          planName: 'Growth',
+          total: new Prisma.Decimal('2490'),
+          currency: 'BDT',
+        }),
+      },
     } as never,
     { send } as never,
     {} as never,
@@ -110,5 +121,24 @@ describe('EmailProcessor', () => {
   it('never reads an order without a tenant', async () => {
     await expect(run('order.placed', { orderId: 'o1' }, null)).resolves.toBe('skipped');
     expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('warns owners about their subscription, unless it was paid in the meantime', async () => {
+    findSubscription.mockResolvedValue({
+      isTrial: false,
+      cancelAtPeriodEnd: false,
+      // 1 June in Dhaka.
+      periodEnd: new Date('2026-05-31T20:00:00Z'),
+      lastNotice: 'PAST_DUE',
+      tenant: { name: 'Shop <A>', timezone: 'Asia/Dhaka' },
+    });
+    const notice = (kind: string) => run('subscription.notice', { userId: 'u1', notice: kind });
+    await expect(notice('ENDING')).resolves.toBe('skipped');
+    await expect(notice('PAST_DUE')).resolves.toBe('sent');
+    const mail = send.mock.calls[0][0];
+    expect(mail.to).toBe('owner@example.com');
+    expect(mail.text).toContain('ended on 1 June 2026. Everything still works until 8 June 2026');
+    expect(mail.text).toContain('Pay invoice SUB-000007 of 2,490.00 BDT for the Growth plan');
+    expect(mail.html).toContain('Shop &lt;A&gt;');
   });
 });

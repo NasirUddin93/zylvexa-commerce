@@ -5,6 +5,8 @@ Before each release:
 - [ ] `pnpm audit --prod` has no unresolved high/critical issues
 - [ ] New tenant-owned tables have `tenant_id`, `@@unique([tenantId, id])`, composite FKs
 - [ ] New routes have `@RequirePermissions` (or are deliberately `@Public`) and DTO validation
+- [ ] Changing routes that must work after a subscription has ended have `@WorksWithoutSubscription()`; new
+      limited things call `EntitlementsService.assertRoom` in the transaction that adds them
 - [ ] New stock-changing code goes through `StockLedgerService` and is idempotent
 - [ ] Side effects use the outbox, not direct calls inside transactions
 - [ ] No secrets, tokens or personal data in logs, outbox payloads or error messages

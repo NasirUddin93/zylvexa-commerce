@@ -43,5 +43,4 @@ actual send idempotent. Jobs that exhaust their retries are copied to `dead-lett
 
 Phases 0–2 of the plan (foundation; auth, tenants, RBAC, branches, audit; catalog and inventory ledger),
 Phase 3 purchasing, Phase 4 point of sale, Phase 5 online orders, and Phase 6 online payments, refunds, couriers and returns.
-Phase 7 has its [reports](reports.md); subscription billing, the rest of it, and Phase 8 are not implemented yet. The
-admin navigation shows Subscription as disabled.
+Phase 7 has its [reports](reports.md) and [subscriptions](subscriptions.md). Phase 8 is not implemented yet.
