@@ -15,8 +15,9 @@ own online store.
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
 > Not built yet: guest checkout, and of Phase 8 everything but the
-> [browser tests](docs/deployment/local-development.md#browser-tests) and
-> [load tests](docs/deployment/load-testing.md): restore and rollback drills, and the deployment itself.
+> [browser tests](docs/deployment/local-development.md#browser-tests), the
+> [load tests](docs/deployment/load-testing.md) and the [restore drill](docs/deployment/backup-restore.md):
+> more monitoring, incident procedures, a rollback drill and the deployment itself.
 
 ## Stack
 

@@ -2,20 +2,25 @@
 # Daily logical backup of PostgreSQL. Encrypts with GPG when BACKUP_GPG_RECIPIENT is set.
 # Usage: infrastructure/scripts/backup-db.sh [output-dir]
 set -euo pipefail
-# Customer data: only the user who makes the backup may read it.
-umask 077
-OUT_DIR="${1:-infrastructure/backups}"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+source "$(dirname "${BASH_SOURCE[0]}")/postgres.sh"
+OUT_DIR="${1:-$ROOT/infrastructure/backups}"
+FILE="$OUT_DIR/zylvexa-$(date -u +%Y%m%dT%H%M%SZ).dump${BACKUP_GPG_RECIPIENT:+.gpg}"
+
+# Encrypts on the way to the disk, so that no readable copy is ever on it. A server has only the public key and
+# cannot know whom it belongs to, so gpg must not ask for that.
+encrypt() {
+  if [[ -n "${BACKUP_GPG_RECIPIENT:-}" ]]; then
+    gpg --batch --trust-model always --encrypt --recipient "$BACKUP_GPG_RECIPIENT"
+  else
+    cat
+  fi
+}
+
 mkdir -p "$OUT_DIR"
-FILE="$OUT_DIR/zylvexa-$STAMP.dump"
-
-docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-zylvexa}" -d "${POSTGRES_DB:-zylvexa}" --format=custom --no-owner > "$FILE"
-
-if [[ -n "${BACKUP_GPG_RECIPIENT:-}" ]]; then
-  gpg --batch --yes --encrypt --recipient "$BACKUP_GPG_RECIPIENT" --output "$FILE.gpg" "$FILE"
-  rm -f "$FILE"
-  FILE="$FILE.gpg"
-fi
+# Gets its real name when it is complete, so that nobody takes half a backup for a whole one.
+trap 'rm -f "$FILE.partial"' EXIT
+in_postgres pg_dump -d "$LIVE" --format=custom --no-owner | encrypt > "$FILE.partial"
+mv "$FILE.partial" "$FILE"
 
 # Retention: keep 14 days locally (off-site copies follow their own policy).
 find "$OUT_DIR" -name 'zylvexa-*.dump*' -mtime +14 -delete
