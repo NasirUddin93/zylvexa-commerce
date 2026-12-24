@@ -64,7 +64,6 @@ jobs:
       - run: pnpm --filter @zylvexa/storefront build
       - name: Dependency audit (high and critical)
         run: pnpm audit --prod --audit-level high
-        continue-on-error: true
 
   docker:
     name: Build images

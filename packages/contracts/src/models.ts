@@ -239,7 +239,8 @@ export interface VariantDto {
   barcode: string | null;
   name: string;
   price: DecimalString;
-  costPrice: DecimalString;
+  /** Null for members who only sell: what the goods cost is not for them. */
+  costPrice: DecimalString | null;
   currency: string;
   lowStockThreshold: number;
   attributes: Record<string, string>;

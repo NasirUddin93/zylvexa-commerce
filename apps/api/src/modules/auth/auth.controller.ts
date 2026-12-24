@@ -34,6 +34,7 @@ export const REFRESH_COOKIE = 'zyl_rt';
 const REFRESH_COOKIE_PATH = '/api/v1/auth';
 /** Native/POS clients opt in to receiving the refresh token in the body instead of a cookie. */
 const NATIVE_CLIENT_HEADER = 'x-client-type';
+const isNative = (req: Request) => headerValue(req, NATIVE_CLIENT_HEADER) === 'native';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -52,7 +53,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.respond(await this.auth.register(dto), req, res);
+    return this.respond(await this.auth.register(dto), isNative(req), res);
   }
 
   @Public()
@@ -65,7 +66,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.respond(await this.auth.login(dto), req, res);
+    return this.respond(await this.auth.login(dto), isNative(req), res);
   }
 
   @Public()
@@ -78,8 +79,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const raw = dto.refreshToken ?? (req.cookies?.[REFRESH_COOKIE] as string | undefined);
+    // A script on the page can send the cookie and any header, but it must never read the token. So
+    // only a client that had the token already gets the next one in the body.
+    const native = isNative(req) && !!dto.refreshToken;
     try {
-      return this.respond(await this.auth.refresh(raw), req, res);
+      return this.respond(await this.auth.refresh(raw), native, res);
     } catch (err) {
       res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
       throw err;
@@ -148,6 +152,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @AuthThrottle()
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Password changed. Other sessions were signed out.')
@@ -186,12 +191,13 @@ export class AuthController {
   }
 
   /** Browsers get the refresh token only as an httpOnly cookie (not readable by scripts). */
-  private respond(result: AuthResult, req: Request, res: Response) {
-    res.cookie(REFRESH_COOKIE, result.refreshToken, {
-      ...this.cookieOptions(),
-      maxAge: this.config.get('REFRESH_TOKEN_TTL_DAYS') * 24 * 3600 * 1000,
-    });
-    const native = headerValue(req, NATIVE_CLIENT_HEADER) === 'native';
+  private respond(result: AuthResult, native: boolean, res: Response) {
+    if (!native) {
+      res.cookie(REFRESH_COOKIE, result.refreshToken, {
+        ...this.cookieOptions(),
+        maxAge: this.config.get('REFRESH_TOKEN_TTL_DAYS') * 24 * 3600 * 1000,
+      });
+    }
     return {
       user: result.user,
       accessToken: result.accessToken,

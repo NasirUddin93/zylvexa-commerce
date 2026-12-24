@@ -2,7 +2,7 @@
 
 Before each release:
 
-- [ ] `pnpm audit --prod` has no unresolved high/critical issues
+- [ ] `pnpm audit --prod` has no unresolved high/critical issues (CI fails on them)
 - [ ] New tenant-owned tables have `tenant_id`, `@@unique([tenantId, id])`, composite FKs
 - [ ] New routes have `@RequirePermissions` (or are deliberately `@Public`) and DTO validation
 - [ ] Changing routes that must work after a subscription has ended have `@WorksWithoutSubscription()`; new
@@ -10,7 +10,8 @@ Before each release:
 - [ ] New stock-changing code goes through `StockLedgerService` and is idempotent
 - [ ] Side effects use the outbox, not direct calls inside transactions
 - [ ] No secrets, tokens or personal data in logs, outbox payloads or error messages
-- [ ] Cross-tenant and permission e2e tests added for new endpoints
+- [ ] Cross-tenant and permission e2e tests added for new endpoints. `test/security.e2e-spec.ts` lists the
+      public routes and the ids it tries; add to its lists on purpose, not just to make it pass
 - [ ] Production env: strong `JWT_ACCESS_SECRET`, `COOKIE_SECURE=true`, `TRUST_PROXY` set, `SWAGGER_ENABLED=false`, exact `CORS_ORIGINS`
 - [ ] The storefront is reachable only through Nginx, which adds the visitor to `X-Forwarded-For`. The
       storefront passes it on, and the API counts rate limits per visitor with it

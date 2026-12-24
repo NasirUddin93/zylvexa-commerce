@@ -2,16 +2,19 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { type AuthUser, type TenantContext } from '../../common/context/tenant-context';
 import { AppException } from '../../common/errors/app.exception';
 import { randomToken, sha256 } from '../../common/utils/crypto';
-import { PrismaService } from '../../database/prisma.service';
+import { PrismaService, type Tx } from '../../database/prisma.service';
 import { OutboxService } from '../../infrastructure/outbox/outbox.service';
 import { AuditService } from '../audit-logs/audit.service';
-import { assertCanGrant } from '../roles/permission-policy';
+import { assertCanGrantRoles } from '../roles/permission-policy';
 import { RolesService } from '../roles/roles.service';
 import { type CreateInvitationDto } from './dto/tenant.dto';
 import { MembersService } from './members.service';
 import { EntitlementsService } from '../subscriptions/entitlements.service';
 
-const INVITATION_TTL_MS = 7 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+const INVITATION_TTL_MS = 7 * DAY_MS;
+/** Invitations go to any address, so without limits they could be used to send spam. */
+const MAX_PER_DAY = { sender: 50, recipient: 5 };
 
 @Injectable()
 export class InvitationsService {
@@ -26,8 +29,7 @@ export class InvitationsService {
 
   async create(ctx: TenantContext, dto: CreateInvitationDto) {
     if (dto.roleIds.length === 0) throw AppException.badRequest('Select at least one role');
-    const { permissions } = await this.roles.resolveRoles(ctx.tenantId, dto.roleIds);
-    assertCanGrant(ctx, permissions);
+    assertCanGrantRoles(ctx, await this.roles.resolveRoles(ctx.tenantId, dto.roleIds));
     const branchIds = dto.branchIds ?? [];
     await this.members.assertBranchesGrantable(ctx, branchIds);
 
@@ -44,6 +46,7 @@ export class InvitationsService {
         data: { revokedAt: new Date() },
       });
       await this.entitlements.assertRoom(tx, ctx.tenantId, 'users');
+      await this.assertNotSpam(tx, ctx.userId, dto.email);
       const invitation = await tx.invitation.create({
         data: {
           tenantId: ctx.tenantId,
@@ -185,6 +188,20 @@ export class InvitationsService {
       );
       return { tenantId: invitation.tenantId, membershipId: membership.id };
     });
+  }
+
+  private async assertNotSpam(tx: Tx, invitedById: string, email: string): Promise<void> {
+    const createdAt = { gt: new Date(Date.now() - DAY_MS) };
+    const sent = await tx.invitation.count({ where: { invitedById, createdAt } });
+    const received = await tx.invitation.count({ where: { email, createdAt } });
+    if (sent < MAX_PER_DAY.sender && received < MAX_PER_DAY.recipient) return;
+    throw new AppException(
+      'RATE_LIMITED',
+      sent < MAX_PER_DAY.sender
+        ? 'This address was invited too often today. Try again tomorrow'
+        : 'You have sent too many invitations today. Try again tomorrow',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   private toDto(i: {

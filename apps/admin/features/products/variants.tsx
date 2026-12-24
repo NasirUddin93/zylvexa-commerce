@@ -202,7 +202,7 @@ export function ProductVariants({ product, canEdit }: { product: ProductDto; can
                   {formatMoney(v.price, v.currency)}
                 </TD>
                 <TD className="whitespace-nowrap text-right tabular-nums">
-                  {formatMoney(v.costPrice, v.currency)}
+                  {v.costPrice === null ? '—' : formatMoney(v.costPrice, v.currency)}
                 </TD>
                 <TD className="text-right tabular-nums">{v.lowStockThreshold}</TD>
                 <TD>

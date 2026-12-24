@@ -21,6 +21,8 @@ export class MailService {
       host: config.get('SMTP_HOST'),
       port: config.get('SMTP_PORT'),
       secure: config.get('SMTP_PORT') === 465,
+      // Never send the password over a connection that is not encrypted.
+      requireTLS: !!user,
       auth: user ? { user, pass: config.get('SMTP_PASSWORD') } : undefined,
     });
   }

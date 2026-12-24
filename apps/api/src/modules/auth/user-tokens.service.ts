@@ -37,6 +37,13 @@ export class UserTokensService {
     return raw;
   }
 
+  async revoke(userId: string, type: UserTokenType): Promise<void> {
+    await this.prisma.userToken.updateMany({
+      where: { userId, type, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
   async consume(raw: string, type: UserTokenType): Promise<string> {
     const token = await this.prisma.userToken.findUnique({ where: { tokenHash: sha256(raw) } });
     const invalid = new AppException(

@@ -50,11 +50,11 @@ export class StorefrontService {
         const slug = host.slice(0, -(root.length + 1));
         if (SLUG_RE.test(slug)) tenant = await this.prisma.tenant.findUnique({ where: { slug } });
       } else {
-        const domain = await this.prisma.tenantDomain.findUnique({
-          where: { domain: host },
+        const domain = await this.prisma.tenantDomain.findFirst({
+          where: { domain: host, verifiedAt: { not: null } },
           include: { tenant: true },
         });
-        if (domain?.verifiedAt) tenant = domain.tenant;
+        tenant = domain?.tenant ?? null;
       }
       if (!tenant || tenant.status !== 'ACTIVE') throw AppException.notFound('Store');
       return {

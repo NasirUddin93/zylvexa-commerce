@@ -38,7 +38,7 @@ export function VariantSearch({
             variantId: v.id,
             sku: v.sku,
             label: `${p.name} · ${v.name}`,
-            costPrice: v.costPrice,
+            costPrice: v.costPrice ?? '0',
           })),
       ) ?? [];
 

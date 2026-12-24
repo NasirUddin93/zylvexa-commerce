@@ -13,6 +13,17 @@ export function ungrantablePermissions(
   return [...new Set(requested)].filter((p) => !actor.permissions.has(p));
 }
 
+/** A member limited to some branches must not hand out access to all of them. */
+export function assertCanGrantRoles(
+  actor: Pick<TenantContext, 'permissions' | 'allBranches'>,
+  granted: { permissions: Iterable<PermissionKey>; allBranches: boolean },
+): void {
+  assertCanGrant(actor, granted.permissions);
+  if (granted.allBranches && !actor.allBranches) {
+    throw AppException.forbidden('You cannot grant access to branches you cannot access');
+  }
+}
+
 export function assertCanGrant(
   actor: Pick<TenantContext, 'permissions'>,
   requested: Iterable<PermissionKey>,

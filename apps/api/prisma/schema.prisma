@@ -141,7 +141,8 @@ model Tenant {
 model TenantDomain {
   id                String    @id @default(uuid(7)) @db.Uuid
   tenantId          String    @map("tenant_id") @db.Uuid
-  domain            String    @unique @db.VarChar(253)
+  /// Any business may claim a domain, but a partial unique index lets only one verify it.
+  domain            String    @db.VarChar(253)
   isPrimary         Boolean   @default(false) @map("is_primary")
   verificationToken String?   @map("verification_token") @db.VarChar(64)
   verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(3)
@@ -149,7 +150,8 @@ model TenantDomain {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@index([tenantId])
+  @@unique([tenantId, domain])
+  @@index([domain])
   @@map("tenant_domains")
 }
 
@@ -288,6 +290,8 @@ model Invitation {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, email])
+  @@index([email, createdAt])
+  @@index([invitedById, createdAt])
   @@map("invitations")
 }
 
@@ -1830,6 +1834,7 @@ model NotificationLog {
 
   @@index([tenantId, createdAt])
   @@index([eventId])
+  @@index([recipient, template, createdAt])
   @@map("notification_logs")
 }
 

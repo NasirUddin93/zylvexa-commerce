@@ -7,10 +7,13 @@
 - System roles created per tenant: Owner, Admin, Manager, Cashier, Inventory Manager, Accountant,
   Sales Staff. System roles cannot be edited or deleted; custom roles can.
 - **Anti-escalation**: when creating/updating roles, inviting or changing members, every granted
-  permission must already be held by the actor (Owners hold all).
+  permission must already be held by the actor (Owners hold all). A member limited to some branches
+  cannot hand out a role for all branches, and cannot manage members who work in other branches.
 - **Branch scope**: `allBranches` roles see all branches; otherwise only granted branches. Lists are
   filtered, and direct access to another branch's warehouse/stock returns 403/404.
 - The admin UI hides actions the user cannot perform (`useCan`), but the API is the only enforcement point.
+- **Cost prices** of products are `null` for members who hold none of `products.create`,
+  `products.update`, `purchases.read` and `reports.view`, such as cashiers.
 - **Purchase approval** is a separate permission (`purchases.approve`) from creating and receiving
   orders (`purchases.manage`). Someone who holds both, such as an Owner, may approve their own order.
 - **Supplier payments** need `purchases.pay`. It also covers supplier balances, which include every

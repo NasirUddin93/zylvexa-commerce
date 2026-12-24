@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type Prisma, type Tenant } from '@prisma/client';
+import { Prisma, type Tenant } from '@prisma/client';
 import { slugify } from '@zylvexa/shared-utils';
 import { resolveTxt } from 'node:dns/promises';
 import { type AuthUser, type TenantContext } from '../../common/context/tenant-context';
@@ -249,10 +249,15 @@ export class TenantsService {
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
-    const verified = await this.prisma.tenantDomain.update({
-      where: { id: domain.id },
-      data: { verifiedAt: new Date() },
-    });
+    // Only one business can have a verified domain, which a unique index in the database ensures.
+    const verified = await this.prisma.tenantDomain
+      .update({ where: { id: domain.id }, data: { verifiedAt: new Date() } })
+      .catch((err: unknown) => {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw AppException.conflict('Another business uses this domain. Remove it there first');
+        }
+        throw err;
+      });
     await this.audit.record({
       action: 'tenant.domain_verified',
       entityType: 'tenant_domain',

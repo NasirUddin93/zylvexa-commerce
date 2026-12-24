@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { safePath } from '@zylvexa/shared-utils';
 import { Button, ErrorState, Field, Input } from '@zylvexa/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -29,8 +30,7 @@ function LoginForm() {
     try {
       const res = await api.auth<{ accessToken: string }>('/auth/login', values);
       setAccessToken(res.accessToken);
-      // Only allow same-site relative redirects.
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
+      router.replace(safePath(next, '/dashboard'));
     } catch (err) {
       setError(errorMessage(err));
     }

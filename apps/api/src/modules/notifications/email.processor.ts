@@ -23,7 +23,8 @@ type Outcome = 'sent' | 'skipped';
 
 /**
  * Sends transactional emails. Tokens are generated here (not stored in the outbox or the job),
- * and delivery is idempotent per outbox event via notification_logs.
+ * and delivery is idempotent per outbox event via notification_logs. Anyone can ask for a link to
+ * someone else's address, so each address gets only a few per hour. The last one keeps working.
  */
 @Processor(QUEUES.EMAIL, { concurrency: 5 })
 export class EmailProcessor extends WorkerHost {
@@ -59,6 +60,7 @@ export class EmailProcessor extends WorkerHost {
       case 'user.verification_requested': {
         const user = await this.prisma.user.findUnique({ where: { id: String(payload.userId) } });
         if (!user || user.emailVerifiedAt) return 'skipped';
+        if (await this.logs.isFlooded('verify-email', user.email)) return 'skipped';
         const token = await this.tokens.issue(user.id, 'EMAIL_VERIFICATION');
         message = {
           to: user.email,
@@ -70,6 +72,7 @@ export class EmailProcessor extends WorkerHost {
       case 'user.password_reset_requested': {
         const user = await this.prisma.user.findUnique({ where: { id: String(payload.userId) } });
         if (!user || user.status !== 'ACTIVE') return 'skipped';
+        if (await this.logs.isFlooded('reset-password', user.email)) return 'skipped';
         const token = await this.tokens.issue(user.id, 'PASSWORD_RESET');
         message = {
           to: user.email,
@@ -86,6 +89,7 @@ export class EmailProcessor extends WorkerHost {
             include: { tenant: { select: { name: true } } },
           }));
         if (!customer) return 'skipped';
+        if (await this.logs.isFlooded('customer-reset-password', customer.email)) return 'skipped';
         const token = await this.customerResets.issue(tenantId, customer.id);
         const { protocol } = new URL(base);
         message = {

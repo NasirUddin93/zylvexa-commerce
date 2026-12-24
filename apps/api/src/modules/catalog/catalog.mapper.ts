@@ -8,9 +8,11 @@ import {
 import {
   type BrandDto,
   type CategoryDto,
+  PERMISSIONS,
   type ProductDto,
   type VariantDto,
 } from '@zylvexa/contracts';
+import { type TenantContext } from '../../common/context/tenant-context';
 import { decimalToString } from '../../common/utils/serialize';
 
 export const productInclude = {
@@ -35,7 +37,14 @@ export const toCategoryDto = (c: Category): CategoryDto => ({
 });
 export const toBrandDto = (b: Brand): BrandDto => ({ id: b.id, name: b.name, slug: b.slug });
 
-export function toVariantDto(v: ProductVariant): VariantDto {
+const COST_PERMISSIONS = [
+  PERMISSIONS.PRODUCTS_CREATE,
+  PERMISSIONS.PRODUCTS_UPDATE,
+  PERMISSIONS.PURCHASES_READ,
+  PERMISSIONS.REPORTS_VIEW,
+];
+
+export function toVariantDto(ctx: TenantContext, v: ProductVariant): VariantDto {
   return {
     id: v.id,
     productId: v.productId,
@@ -43,7 +52,9 @@ export function toVariantDto(v: ProductVariant): VariantDto {
     barcode: v.barcode,
     name: v.name,
     price: decimalToString(v.price),
-    costPrice: decimalToString(v.costPrice),
+    costPrice: COST_PERMISSIONS.some((p) => ctx.permissions.has(p))
+      ? decimalToString(v.costPrice)
+      : null,
     currency: v.currency,
     lowStockThreshold: v.lowStockThreshold,
     attributes: (v.attributes ?? {}) as Record<string, string>,
@@ -51,7 +62,7 @@ export function toVariantDto(v: ProductVariant): VariantDto {
   };
 }
 
-export function toProductDto(p: ProductWithRelations): ProductDto {
+export function toProductDto(ctx: TenantContext, p: ProductWithRelations): ProductDto {
   return {
     id: p.id,
     name: p.name,
@@ -62,7 +73,7 @@ export function toProductDto(p: ProductWithRelations): ProductDto {
     trackInventory: p.trackInventory,
     category: p.category ? toCategoryDto(p.category) : null,
     brand: p.brand ? toBrandDto(p.brand) : null,
-    variants: p.variants.map(toVariantDto),
+    variants: p.variants.map((v) => toVariantDto(ctx, v)),
     images: p.images.map((i) => ({ id: i.id, url: i.url, alt: i.alt, position: i.position })),
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),

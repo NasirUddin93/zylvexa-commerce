@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { type NotificationChannel } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
+const HOUR_MS = 3600 * 1000;
+const MAX_LINKS_PER_HOUR = 5;
+
 @Injectable()
 export class NotificationLogService {
   constructor(private readonly prisma: PrismaService) {}
@@ -12,6 +15,14 @@ export class NotificationLogService {
       where: { eventId, status: 'SENT', recipient },
     });
     return count > 0;
+  }
+
+  /** True when an address got so many of these emails that somebody may be flooding it. */
+  async isFlooded(template: string, recipient: string): Promise<boolean> {
+    const count = await this.prisma.notificationLog.count({
+      where: { template, recipient, createdAt: { gt: new Date(Date.now() - HOUR_MS) } },
+    });
+    return count >= MAX_LINKS_PER_HOUR;
   }
 
   async record(entry: {

@@ -57,7 +57,12 @@ export class ProductsService {
       }),
       this.prisma.product.count({ where }),
     ]);
-    return new Paginated(rows.map(toProductDto), page, pageSize, total);
+    return new Paginated(
+      rows.map((p) => toProductDto(ctx, p)),
+      page,
+      pageSize,
+      total,
+    );
   }
 
   async get(ctx: TenantContext, id: string): Promise<ProductDto> {
@@ -66,7 +71,7 @@ export class ProductsService {
       include: productInclude,
     });
     if (!product) throw AppException.notFound('Product');
-    return toProductDto(product);
+    return toProductDto(ctx, product);
   }
 
   async create(ctx: TenantContext, dto: CreateProductDto): Promise<ProductDto> {
@@ -115,7 +120,7 @@ export class ProductsService {
       return tx.product.findUniqueOrThrow({ where: { id: created.id }, include: productInclude });
     });
     await this.cache.invalidateNamespace(ctx.tenantId, 'catalog');
-    return toProductDto(product);
+    return toProductDto(ctx, product);
   }
 
   async update(ctx: TenantContext, id: string, dto: UpdateProductDto): Promise<ProductDto> {
@@ -151,7 +156,7 @@ export class ProductsService {
       return updated;
     });
     await this.cache.invalidateNamespace(ctx.tenantId, 'catalog');
-    return toProductDto(product);
+    return toProductDto(ctx, product);
   }
 
   /** Products are archived, never hard-deleted, to preserve order and inventory history. */
@@ -194,7 +199,7 @@ export class ProductsService {
       return created;
     });
     await this.cache.invalidateNamespace(ctx.tenantId, 'catalog');
-    return toVariantDto(variant);
+    return toVariantDto(ctx, variant);
   }
 
   async updateVariant(
@@ -240,7 +245,7 @@ export class ProductsService {
       return updated;
     });
     await this.cache.invalidateNamespace(ctx.tenantId, 'catalog');
-    return toVariantDto(variant);
+    return toVariantDto(ctx, variant);
   }
 
   async addImage(ctx: TenantContext, productId: string, dto: ImageInputDto) {
@@ -288,7 +293,7 @@ export class ProductsService {
     });
     if (!variant || variant.product.status !== 'ACTIVE') throw AppException.notFound('Product');
     return {
-      ...toVariantDto(variant),
+      ...toVariantDto(ctx, variant),
       productName: variant.product.name,
       taxRate: variant.product.taxRate.toFixed(),
     };

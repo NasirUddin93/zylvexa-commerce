@@ -15,12 +15,14 @@
   `common/context/tenant-context.ts`). Warehouses inherit their branch's scope.
 - **Storefront**: the public API resolves the store from `x-storefront-host`:
   `<slug>.<STOREFRONT_ROOT_DOMAIN>` or a verified `TenantDomain`. Custom domains are verified by a
-  DNS TXT record `_zylvexa.<domain>` = `zylvexa-verify=<token>`. Only ACTIVE products/variants of
+  DNS TXT record `_zylvexa.<domain>` = `zylvexa-verify=<token>`. Several businesses may claim a domain, but a
+  partial unique index lets only one verify it, so a claim cannot keep the real owner out. Only ACTIVE products/variants of
   ACTIVE tenants are exposed, and cost price is never returned.
 - **Customers**: a storefront customer belongs to one tenant. `CustomerAuthGuard` takes the tenant from
   the host and finds the session only within it, so a token from one store is invalid at another
   (see [online orders](online-orders.md)).
 - **Caching**: cache keys are namespaced per tenant with a version counter
   (`CacheService.bump(tenantId, ns)`) so invalidation is O(1) and cannot leak across tenants.
-- **Tests**: `test/tenancy.e2e-spec.ts` covers cross-tenant reads/writes, forged tenant headers,
+- **Tests**: `test/security.e2e-spec.ts` calls every registered route without a login, and those with ids
+  with the ids of another business; a new route fails it until it is added. `test/tenancy.e2e-spec.ts` covers cross-tenant reads/writes, forged tenant headers,
   branch restrictions, and privilege escalation. `test/orders.e2e-spec.ts` covers customers of two stores.

@@ -3,6 +3,8 @@
 1. Provision PostgreSQL 16 (managed, PITR enabled), Redis 7 (AOF, `noeviction`), SMTP provider.
 2. Set environment from `.env.example` with production values; secrets come from the host's secret
    store, not files in the repo. The API refuses to start in production with placeholder secrets.
+   When `APP_PUBLIC_URL` is https it also needs `COOKIE_SECURE=true` and its own `POSTGRES_PASSWORD`. With
+   Docker Compose, emails go to Mailpit until `APP_SMTP_HOST`, `APP_SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD` are set.
    For online payments and courier bookings also set `CREDENTIALS_ENCRYPTION_KEY` (keep a copy outside the database backups)
    and `API_PUBLIC_URL`, the address at which payment providers reach the API.
    For subscriptions set `BILLING_SSLCOMMERZ_*` with the platform's own store and `BILLING_SSLCOMMERZ_LIVE=true`, or

@@ -11,7 +11,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
 import { type CreateRoleDto, type UpdateRoleDto } from './dto/role.dto';
-import { assertCanGrant } from './permission-policy';
+import { assertCanGrant, assertCanGrantRoles } from './permission-policy';
 
 const roleInclude = {
   permissions: { include: { permission: { select: { key: true } } } },
@@ -145,7 +145,7 @@ export class RolesService implements OnApplicationBootstrap {
   async update(ctx: TenantContext, id: string, dto: UpdateRoleDto): Promise<RoleDto> {
     const existing = await this.get(ctx, id);
     if (existing.isSystem) throw AppException.conflict('System roles cannot be modified');
-    assertCanGrant(ctx, existing.permissions);
+    assertCanGrantRoles(ctx, existing);
     if (dto.permissions) assertCanGrant(ctx, dto.permissions);
     if (dto.allBranches && !ctx.allBranches) {
       throw AppException.forbidden('Only all-branch members can create all-branch roles');

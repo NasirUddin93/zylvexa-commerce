@@ -40,7 +40,7 @@ describe('EmailProcessor', () => {
     {} as never,
     { issue } as never,
     {} as never,
-    { alreadySent: async () => false, record } as never,
+    { alreadySent: async () => false, isFlooded: async () => false, record } as never,
     { get: () => 'http://localhost' } as never,
     {} as never,
   );

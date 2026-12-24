@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@zylvexa/contracts';
 import {
+  AuthThrottle,
   CurrentTenant,
   CurrentUser,
   RequirePermissions,
@@ -190,6 +191,7 @@ export class MembersController {
   }
 
   @Post('invitations')
+  @AuthThrottle()
   @RequirePermissions(PERMISSIONS.MEMBERS_INVITE)
   @ResponseMessage('Invitation sent')
   invite(@CurrentTenant() ctx: TenantContext, @Body() dto: CreateInvitationDto) {

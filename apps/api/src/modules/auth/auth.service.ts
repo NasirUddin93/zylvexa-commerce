@@ -97,19 +97,9 @@ export class AuthService {
 
     const valid = await this.passwords.verify(user.passwordHash, dto.password);
     if (!valid) {
-      const failed = user.failedLoginCount + 1;
-      const lock = failed >= this.config.get('AUTH_MAX_FAILED_LOGINS');
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginCount: lock ? 0 : failed,
-          lockedUntil: lock
-            ? new Date(Date.now() + this.config.get('AUTH_LOCKOUT_MINUTES') * 60_000)
-            : undefined,
-        },
-      });
+      const locked = await this.countFailure(user.id);
       await this.audit.record({
-        action: lock ? 'auth.account_locked' : 'auth.login_failed',
+        action: locked ? 'auth.account_locked' : 'auth.login_failed',
         entityType: 'user',
         entityId: user.id,
         actorId: user.id,
@@ -233,6 +223,8 @@ export class AuthService {
         passwordChangedAt: new Date(),
       },
     });
+    // A reset link that somebody else asked for must not undo the change.
+    await this.userTokens.revoke(user.id, 'PASSWORD_RESET');
     await this.sessions.revokeAll(user.id, 'password_changed', auth.sessionId);
     await this.audit.record({
       action: 'auth.password_changed',
@@ -300,6 +292,19 @@ export class AuthService {
       })),
       activeTenant,
     };
+  }
+
+  /** Counts in the database, so that guesses sent at the same time all count. True: now locked. */
+  private async countFailure(id: string): Promise<boolean> {
+    const { failedLoginCount } = await this.prisma.user.update({
+      where: { id },
+      data: { failedLoginCount: { increment: 1 } },
+      select: { failedLoginCount: true },
+    });
+    if (failedLoginCount < this.config.get('AUTH_MAX_FAILED_LOGINS')) return false;
+    const lockedUntil = new Date(Date.now() + this.config.get('AUTH_LOCKOUT_MINUTES') * 60_000);
+    await this.prisma.user.update({ where: { id }, data: { failedLoginCount: 0, lockedUntil } });
+    return true;
   }
 
   private async startSession(user: User): Promise<AuthResult> {

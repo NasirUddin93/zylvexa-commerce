@@ -2,6 +2,8 @@
 # Daily logical backup of PostgreSQL. Encrypts with GPG when BACKUP_GPG_RECIPIENT is set.
 # Usage: infrastructure/scripts/backup-db.sh [output-dir]
 set -euo pipefail
+# Customer data: only the user who makes the backup may read it.
+umask 077
 OUT_DIR="${1:-infrastructure/backups}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$OUT_DIR"

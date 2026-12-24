@@ -23,8 +23,15 @@ x-api-env: &api-env
   SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
   TRUST_PROXY: 'true'
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
-  SMTP_HOST: mailpit
-  SMTP_PORT: 1025
+  THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}
+  AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-10}
+  AUTH_MAX_FAILED_LOGINS: ${AUTH_MAX_FAILED_LOGINS:-5}
+  AUTH_LOCKOUT_MINUTES: ${AUTH_LOCKOUT_MINUTES:-15}
+  # Not SMTP_HOST and SMTP_PORT, which in .env are the addresses on this computer.
+  SMTP_HOST: ${APP_SMTP_HOST:-mailpit}
+  SMTP_PORT: ${APP_SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_FROM: ${SMTP_FROM:-Zylvexa Commerce <no-reply@zylvexa.local>}
   LOG_LEVEL: info
 
@@ -64,7 +71,7 @@ services:
       retries: 10
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     restart: unless-stopped
     ports:
       - '127.0.0.1:8025:8025'
@@ -159,7 +166,7 @@ services:
 
   prometheus:
     profiles: ['monitoring']
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.7.3
     volumes:
       - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
@@ -167,7 +174,7 @@ services:
 
   grafana:
     profiles: ['monitoring']
-    image: grafana/grafana:latest
+    image: grafana/grafana:12.3.0
     ports:
       - '127.0.0.1:3300:3000'
     volumes:

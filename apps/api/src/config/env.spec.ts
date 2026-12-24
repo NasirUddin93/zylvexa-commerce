@@ -40,4 +40,18 @@ describe('environment validation', () => {
       }),
     ).toThrow(/must be replaced/);
   });
+
+  it('refuses development settings on a real server', () => {
+    const server = {
+      ...base,
+      NODE_ENV: 'production',
+      APP_PUBLIC_URL: 'https://admin.example.com',
+      COOKIE_SECURE: 'true',
+    };
+    expect(validateEnv(server).COOKIE_SECURE).toBe(true);
+    expect(() => validateEnv({ ...server, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() =>
+      validateEnv({ ...server, DATABASE_URL: 'postgresql://z:zylvexa_dev_password@db:5432/z' }),
+    ).toThrow(/POSTGRES_PASSWORD/);
+  });
 });

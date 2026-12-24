@@ -78,8 +78,18 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const env = parsed.data;
-  if (env.NODE_ENV === 'production' && env.JWT_ACCESS_SECRET.startsWith('change-me')) {
-    throw new Error('JWT_ACCESS_SECRET must be replaced in production');
+  if (env.NODE_ENV === 'production') {
+    if (env.JWT_ACCESS_SECRET.startsWith('change-me')) {
+      throw new Error('JWT_ACCESS_SECRET must be replaced in production');
+    }
+    // HTTPS means a real server. Without it, it is the full stack on a developer's computer.
+    if (env.APP_PUBLIC_URL.startsWith('https:')) {
+      if (!env.COOKIE_SECURE)
+        throw new Error('COOKIE_SECURE must be true when the site uses HTTPS');
+      if (env.DATABASE_URL.includes(':zylvexa_dev_password@')) {
+        throw new Error('POSTGRES_PASSWORD must be replaced in production');
+      }
+    }
   }
   return env;
 }

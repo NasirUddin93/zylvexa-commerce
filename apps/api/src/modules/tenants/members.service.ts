@@ -4,7 +4,7 @@ import { canAccessBranch, type TenantContext } from '../../common/context/tenant
 import { AppException } from '../../common/errors/app.exception';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { AuditService } from '../audit-logs/audit.service';
-import { assertCanGrant } from '../roles/permission-policy';
+import { assertCanGrantRoles } from '../roles/permission-policy';
 import { RolesService } from '../roles/roles.service';
 import { EntitlementsService } from '../subscriptions/entitlements.service';
 
@@ -49,8 +49,8 @@ export class MembersService {
     status: 'ACTIVE' | 'SUSPENDED',
   ): Promise<MemberDto> {
     const member = await this.loadManageable(ctx, memberId);
-    if (status === 'SUSPENDED') await this.assertNotLastOwner(ctx.tenantId, member.id);
     return this.prisma.transaction(async (tx) => {
+      if (status === 'SUSPENDED') await this.assertNotLastOwner(tx, ctx.tenantId, member.id);
       if (status === 'ACTIVE' && member.status !== 'ACTIVE') {
         await this.entitlements.assertRoom(tx, ctx.tenantId, 'users');
       }
@@ -74,12 +74,14 @@ export class MembersService {
   async setRoles(ctx: TenantContext, memberId: string, roleIds: string[]): Promise<MemberDto> {
     if (roleIds.length === 0) throw AppException.badRequest('A member needs at least one role');
     const member = await this.loadManageable(ctx, memberId);
-    const { permissions, roles } = await this.roles.resolveRoles(ctx.tenantId, roleIds);
-    assertCanGrant(ctx, permissions);
-    if (!roles.some((r) => r.name === 'Owner' && r.isSystem))
-      await this.assertNotLastOwner(ctx.tenantId, member.id);
+    const granted = await this.roles.resolveRoles(ctx.tenantId, roleIds);
+    assertCanGrantRoles(ctx, granted);
+    const { roles } = granted;
 
     return this.prisma.transaction(async (tx) => {
+      if (!roles.some((r) => r.name === 'Owner' && r.isSystem)) {
+        await this.assertNotLastOwner(tx, ctx.tenantId, member.id);
+      }
       await tx.membershipRole.deleteMany({
         where: { tenantId: ctx.tenantId, membershipId: member.id },
       });
@@ -157,7 +159,7 @@ export class MembersService {
     }
   }
 
-  /** Members cannot change themselves or anyone holding permissions they lack. */
+  /** Members cannot change themselves or anyone with permissions or branches that they lack. */
   private async loadManageable(ctx: TenantContext, memberId: string) {
     const member = await this.prisma.tenantMembership.findFirst({
       where: { id: memberId, tenantId: ctx.tenantId },
@@ -166,15 +168,22 @@ export class MembersService {
     if (!member) throw AppException.notFound('Member');
     if (member.id === ctx.membershipId)
       throw AppException.forbidden('You cannot change your own membership');
-    const targetPermissions = member.roles.flatMap((r) =>
-      r.role.permissions.map((p) => p.permission.key as PermissionKey),
-    );
-    assertCanGrant(ctx, targetPermissions);
+    assertCanGrantRoles(ctx, {
+      permissions: member.roles.flatMap((r) =>
+        r.role.permissions.map((p) => p.permission.key as PermissionKey),
+      ),
+      allBranches: member.roles.some((r) => r.role.allBranches),
+    });
+    if (member.branches.some((b) => !canAccessBranch(ctx, b.branch.id))) {
+      throw AppException.forbidden('This member works in branches you cannot access');
+    }
     return member;
   }
 
-  private async assertNotLastOwner(tenantId: string, membershipId: string) {
-    const owners = await this.prisma.membershipRole.findMany({
+  private async assertNotLastOwner(tx: Tx, tenantId: string, membershipId: string) {
+    // One at a time: two owners who remove each other must not both succeed.
+    await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${tenantId}::uuid FOR NO KEY UPDATE`;
+    const owners = await tx.membershipRole.findMany({
       where: {
         tenantId,
         role: { name: 'Owner', isSystem: true },
