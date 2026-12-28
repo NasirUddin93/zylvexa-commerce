@@ -16,6 +16,8 @@ Before each release:
 - [ ] The storefront is reachable only through Nginx, which adds the visitor to `X-Forwarded-For`. The
       storefront passes it on, and the API counts rate limits per visitor with it
 - [ ] `CREDENTIALS_ENCRYPTION_KEY` is set, the same on API and worker, and backed up apart from the database
-- [ ] TLS on Nginx, `/api/metrics` not reachable from the internet
+- [ ] TLS on Nginx, `/api/metrics` not reachable from the internet, and neither are the ports of the worker's metrics,
+      Prometheus, Alertmanager and Grafana
+- [ ] A [test alert](../deployment/monitoring.md#test-the-alerts) arrived, and `GRAFANA_PASSWORD` is set
 - [ ] Encrypted backups are made every night and copied to another place, and `restore-drill.sh` passed this month
       ([how](../deployment/backup-restore.md))

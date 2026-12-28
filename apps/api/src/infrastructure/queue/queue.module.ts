@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service';
 import { QUEUES } from './queue.constants';
 
+export const QUEUE_PREFIX = 'zylvexa';
+
 export function redisConnection(url: string) {
   const u = new URL(url);
   return {
@@ -23,7 +25,7 @@ export function redisConnection(url: string) {
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => ({
         connection: redisConnection(config.get('REDIS_URL')),
-        prefix: 'zylvexa',
+        prefix: QUEUE_PREFIX,
       }),
     }),
     BullModule.registerQueue(...Object.values(QUEUES).map((name) => ({ name }))),

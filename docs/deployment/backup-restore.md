@@ -6,10 +6,11 @@ The scripts are in `infrastructure/scripts` and use the PostgreSQL container of 
 
 `backup-db.sh [dir]` writes one compressed file to `infrastructure/backups` and deletes files older than 14 days.
 Customers can go on working meanwhile. Nothing starts it by itself yet: on the server, add it to the crontab of a
-user who may use Docker, and watch that it succeeds. This one runs every night at 20:00 UTC:
+user who may use Docker. It notes each success in the table `backup_runs`, and the alert `BackupMissing` comes when
+the last one is older than 26 hours. This one runs every night at 20:00 UTC:
 
 ```
-0 20 * * * BACKUP_GPG_RECIPIENT=<key> /srv/zylvexa/infrastructure/scripts/backup-db.sh || <send an alert>
+0 20 * * * BACKUP_GPG_RECIPIENT=<key> /srv/zylvexa/infrastructure/scripts/backup-db.sh
 ```
 
 - Only the user who makes a backup can read it. With `BACKUP_GPG_RECIPIENT` it is encrypted before it reaches the

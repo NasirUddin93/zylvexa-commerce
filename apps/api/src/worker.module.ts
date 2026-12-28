@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AppConfigService } from './config/app-config.service';
 import { AppConfigModule } from './config/config.module';
@@ -7,6 +8,7 @@ import { CacheModule } from './infrastructure/cache/cache.module';
 import { loggerOptions } from './infrastructure/logging';
 import { MailService } from './infrastructure/mail/mail.service';
 import { MetricsModule } from './infrastructure/metrics/metrics.module';
+import { WorkerMetricsService } from './infrastructure/metrics/worker-metrics.service';
 import { OutboxRelayService } from './infrastructure/outbox/outbox-relay.service';
 import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { DeadLetterService } from './infrastructure/queue/dead-letter.service';
@@ -31,17 +33,17 @@ import { TenantsModule } from './modules/tenants/tenants.module';
 
 /**
  * Background worker composition root: same codebase as the API, separate process.
- * Runs the outbox relay and BullMQ processors; serves no HTTP traffic.
+ * Runs the outbox relay and BullMQ processors; serves only its metrics over HTTP.
  */
 @Module({
   imports: [
+    DiscoveryModule,
     AppConfigModule,
     LoggerModule.forRootAsync({ inject: [AppConfigService], useFactory: loggerOptions }),
     PrismaModule,
     RedisModule,
     CacheModule,
     OutboxModule,
-    // Services that the worker shares with the API count events.
     MetricsModule,
     AuditLogsModule,
     EntitlementsModule,
@@ -59,6 +61,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
     NotificationLogService,
     DeadLetterService,
     OutboxRelayService,
+    WorkerMetricsService,
     EmailProcessor,
     InventoryAlertProcessor,
     MaintenanceProcessor,

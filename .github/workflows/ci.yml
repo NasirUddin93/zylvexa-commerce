@@ -58,6 +58,10 @@ jobs:
           pnpm exec prisma migrate deploy
           pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: pnpm test
+      - name: Test the alert rules
+        run: |
+          docker run --rm -v "$PWD/infrastructure/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.7.3 \
+            test rules /m/alert-rules.test.yml
       - run: pnpm test:e2e
       - run: pnpm --filter @zylvexa/api build
       - run: pnpm --filter @zylvexa/admin build

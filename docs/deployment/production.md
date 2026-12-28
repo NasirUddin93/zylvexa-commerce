@@ -16,4 +16,5 @@
 5. Start/roll `api` and `worker` (same image, different command), then `admin` and `storefront`.
 6. Nginx terminates TLS (certbot), proxies `admin.`, `api.` and storefront hosts; `/api/metrics` is
    blocked externally and scraped from the internal network.
-7. Verify `/api/health/ready`, error rate and queue depth for 15 minutes after the deploy.
+7. Start the monitoring, send a test alert, and have a service elsewhere watch the site ([how](monitoring.md)).
+8. After each deploy, watch `/api/health/ready` and the Zylvexa dashboard for 15 minutes.

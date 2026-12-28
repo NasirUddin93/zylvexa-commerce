@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { decryptSecret, encryptSecret } from '../../../common/utils/crypto';
+import { type MetricsService } from '../../../infrastructure/metrics/metrics.service';
 import { type AppConfigService } from '../../../config/app-config.service';
 import { type MerchantAccount } from './payment-provider';
 import { SslcommerzProvider } from './sslcommerz.provider';
@@ -43,7 +44,7 @@ const MESSAGE = {
 };
 
 describe('SslcommerzProvider callbacks', () => {
-  const provider = new SslcommerzProvider({} as AppConfigService);
+  const provider = new SslcommerzProvider({} as AppConfigService, {} as MetricsService);
 
   it('accepts a message signed by SSLCommerz, and keeps neither password nor card number', () => {
     const callback = provider.readCallback(ACCOUNT, MESSAGE);

@@ -1,0 +1,166 @@
+# What each alert means and what to do: docs/deployment/monitoring.md. Tests: alert-rules.test.yml.
+# critical: customers notice it or data is at risk, so act now. warning: look at it the same working day.
+groups:
+  - name: availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="zylvexa-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: The API does not answer
+          runbook: docs/runbooks/incident-response.md
+      - alert: WorkerDown
+        expr: up{job="zylvexa-worker"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: The worker does not answer, so no emails, payment checks or stock releases
+          runbook: docs/runbooks/queue-failure.md
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_request_duration_seconds_count[5m])) > 0.02
+          and sum(increase(http_request_duration_seconds_count{status=~"5.."}[5m])) > 5
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the requests fail'
+          runbook: docs/runbooks/incident-response.md
+      - alert: SlowApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One in 20 requests takes longer than {{ $value | humanizeDuration }}
+          runbook: docs/runbooks/incident-response.md
+      - alert: LoginAttack
+        expr: sum(increase(auth_failed_logins_total[5m])) > 100
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanize }} failed logins in 5 minutes'
+          runbook: docs/runbooks/incident-response.md
+
+  - name: database-and-redis
+    rules:
+      - alert: DatabaseUnreadable
+        expr: time() - max(monitor_last_success_timestamp_seconds{source="database"}) > 180
+        labels: { severity: critical }
+        annotations:
+          summary: The worker has had no answer from PostgreSQL for {{ $value | humanizeDuration }}
+          runbook: docs/runbooks/incident-response.md
+      - alert: RedisUnreadable
+        expr: time() - max(monitor_last_success_timestamp_seconds{source="redis"}) > 120
+        labels: { severity: critical }
+        annotations:
+          summary: The worker has had no answer from Redis for {{ $value | humanizeDuration }}
+          runbook: docs/runbooks/queue-failure.md
+      - alert: BusinessNumbersOld
+        expr: time() - max(monitor_last_success_timestamp_seconds{source="business"}) > 1200
+        labels: { severity: warning }
+        annotations:
+          summary: The payment, order and backup numbers are {{ $value | humanizeDuration }} old
+          runbook: docs/deployment/monitoring.md
+      - alert: BackupMissing
+        expr: time() - max(database_last_backup_timestamp_seconds) > 26 * 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: No database backup in the last 26 hours
+          runbook: docs/deployment/backup-restore.md
+      - alert: DatabaseConnectionsHigh
+        expr: |
+          max(database_stat{what="connections"}) / max(database_stat{what="max_connections"}) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the PostgreSQL connections are used'
+          runbook: docs/runbooks/incident-response.md
+      - alert: DatabaseBlocked
+        expr: |
+          max(database_stat{what="blocked_queries"}) > 5
+          or max(database_stat{what="longest_transaction_seconds"}) > 300
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: Queries wait for each other, or a transaction does not end
+          runbook: docs/runbooks/incident-response.md
+      - alert: RedisMemoryHigh
+        expr: |
+          max(redis_memory_bytes{kind="used"}) / (max(redis_memory_bytes{kind="max"}) > 0) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Redis uses {{ $value | humanizePercentage }} of its memory, and refuses jobs when it is full
+          runbook: docs/runbooks/queue-failure.md
+
+  - name: jobs
+    rules:
+      - alert: JobNotRunning
+        expr: |
+          time() - max by (name) (queue_job_last_success_timestamp_seconds{
+            name=~"expire-reservations|reconcile-payments|check-shipments"}) > 1200
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $labels.name }} last succeeded {{ $value | humanizeDuration }} ago'
+          runbook: docs/runbooks/queue-failure.md
+      - alert: JobsFailing
+        expr: sum by (queue) (increase(queue_jobs_total{result="failed"}[15m])) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanize }} jobs of {{ $labels.queue }} failed in 15 minutes'
+          runbook: docs/runbooks/queue-failure.md
+      - alert: DeadLetters
+        expr: max(queue_jobs{queue="dead-letter-queue", state="waiting"}) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} jobs were given up and wait for a person'
+          runbook: docs/runbooks/queue-failure.md
+      - alert: QueueBacklog
+        expr: max by (queue) (queue_jobs{queue!="dead-letter-queue", state="waiting"}) > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} jobs wait in {{ $labels.queue }}'
+          runbook: docs/runbooks/queue-failure.md
+      - alert: OutboxStuck
+        expr: |
+          max(business_items_stuck{what="outbox"}) > 0 or max(outbox_events{status="failed"}) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} events did not get into a queue, so their emails are not sent'
+          runbook: docs/runbooks/queue-failure.md
+
+  - name: business
+    rules:
+      - alert: ProviderUnavailable
+        expr: |
+          sum by (provider) (increase(provider_request_duration_seconds_count{outcome="unavailable"}[15m]))
+            / sum by (provider) (increase(provider_request_duration_seconds_count[15m])) > 0.5
+          and sum by (provider) (increase(provider_request_duration_seconds_count{outcome="unavailable"}[15m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the requests to {{ $labels.provider }} get no answer'
+          runbook: docs/runbooks/payment-failure.md
+      - alert: OnlinePaymentsFailing
+        # 3 hours, because most attempts take minutes to end.
+        expr: |
+          sum(max by (status) (online_payment_attempts_recent{status=~"failed|expired"}))
+            / sum(max by (status) (online_payment_attempts_recent{status!="pending"})) > 0.8
+          and sum(max by (status) (online_payment_attempts_recent{status!="pending"})) >= 10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the recent online payments failed'
+          runbook: docs/runbooks/payment-failure.md
+      - alert: ItemsStuck
+        # One shop with a wrong password can cause a few payments or parcels, and has to solve that itself.
+        expr: |
+          max by (what) (business_items_stuck{what=~"reservations|unpaid_orders|subscription_payments"}) > 0
+          or max by (what) (business_items_stuck{what=~"payments|shipments"}) > 5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} {{ $labels.what }} should have moved on'
+          runbook: docs/deployment/monitoring.md

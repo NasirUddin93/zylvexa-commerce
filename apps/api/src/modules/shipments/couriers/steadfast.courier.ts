@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type AddressDto } from '@zylvexa/contracts';
 import { ProviderUnavailableError } from '../../../common/errors/provider-unavailable.error';
 import { AppConfigService } from '../../../config/app-config.service';
+import { MetricsService } from '../../../infrastructure/metrics/metrics.service';
 import {
   type CourierAdapter,
   type CourierBooking,
@@ -48,7 +49,10 @@ export class SteadfastCourier implements CourierAdapter {
   readonly name = 'Steadfast';
   readonly currency = 'BDT';
 
-  constructor(private readonly config: AppConfigService) {}
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly metrics: MetricsService,
+  ) {}
 
   refuses(recipient: AddressDto): string | null {
     if (recipient.countryCode !== 'BD') return 'Steadfast delivers in Bangladesh only';
@@ -117,18 +121,20 @@ export class SteadfastCourier implements CourierAdapter {
     body?: object,
   ): Promise<{ status: number; json: Json }> {
     try {
-      const res = await fetch(`${this.config.get('STEADFAST_API_URL')}${path}`, {
-        method: body ? 'POST' : 'GET',
-        headers: {
-          'Api-Key': apiKey,
-          'Secret-Key': secretKey,
-          'content-type': 'application/json',
-          accept: 'application/json',
-        },
-        body: body && JSON.stringify(body),
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      const res = await this.metrics.providerRequest('steadfast', () =>
+        fetch(`${this.config.get('STEADFAST_API_URL')}${path}`, {
+          method: body ? 'POST' : 'GET',
+          headers: {
+            'Api-Key': apiKey,
+            'Secret-Key': secretKey,
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          body: body && JSON.stringify(body),
+          redirect: 'error',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      );
       const json: unknown = await res.json().catch(() => null);
       return { status: res.status, json: json && typeof json === 'object' ? (json as Json) : {} };
     } catch {

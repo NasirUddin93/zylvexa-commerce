@@ -29,7 +29,8 @@ export class DeadLetterService {
         error: error.message,
         failedAt: new Date().toISOString(),
       },
-      { removeOnComplete: false, removeOnFail: false, jobId: `${queue}:${job.id}` },
+      // BullMQ refuses a colon in an id.
+      { removeOnComplete: false, removeOnFail: false, jobId: `${queue}-${job.id}` },
     );
   }
 }

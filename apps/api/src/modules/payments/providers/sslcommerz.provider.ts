@@ -4,6 +4,7 @@ import { roundMoney } from '@zylvexa/shared-utils';
 import { createHash, randomUUID } from 'node:crypto';
 import { safeEqual } from '../../../common/utils/crypto';
 import { AppConfigService } from '../../../config/app-config.service';
+import { MetricsService } from '../../../infrastructure/metrics/metrics.service';
 import {
   type MerchantAccount,
   type PaymentProviderAdapter,
@@ -63,7 +64,10 @@ export class SslcommerzProvider implements PaymentProviderAdapter {
   /** Checked here because their sandbox accepts amounts that the live system refuses. */
   readonly limits = { currency: 'BDT', min: '10', max: '500000' };
 
-  constructor(private readonly config: AppConfigService) {}
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly metrics: MetricsService,
+  ) {}
 
   /** They have no call for this, so it looks up a payment that does not exist. */
   async accepts(account: MerchantAccount): Promise<boolean> {
@@ -242,12 +246,14 @@ export class SslcommerzProvider implements PaymentProviderAdapter {
     });
     let status: number;
     try {
-      const res = await fetch(method === 'GET' ? `${base}${path}?${form}` : `${base}${path}`, {
-        method,
-        body: method === 'POST' ? form : undefined,
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      const res = await this.metrics.providerRequest('sslcommerz', () =>
+        fetch(method === 'GET' ? `${base}${path}?${form}` : `${base}${path}`, {
+          method,
+          body: method === 'POST' ? form : undefined,
+          redirect: 'error',
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      );
       status = res.status;
       if (res.ok) {
         const json: unknown = await res.json();

@@ -6,6 +6,7 @@ export const PORTS = {
   payments: 4610,
   smtp: 4620,
   mailbox: 4621,
+  workerMetrics: 4630,
 };
 export const API_URL = `http://localhost:${PORTS.api}`;
 export const ADMIN_URL = `http://localhost:${PORTS.admin}`;
@@ -26,6 +27,7 @@ export const API_ENV = {
     'postgresql://zylvexa:zylvexa_dev_password@localhost:5433/zylvexa_browser?schema=public',
   REDIS_URL: process.env.E2E_REDIS_URL ?? 'redis://localhost:6380/14',
   API_PORT: String(PORTS.api),
+  WORKER_METRICS_PORT: String(PORTS.workerMetrics),
   API_PUBLIC_URL: API_URL,
   APP_PUBLIC_URL: ADMIN_URL,
   CORS_ORIGINS: '',

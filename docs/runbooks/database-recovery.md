@@ -1,5 +1,8 @@
 # Runbook: database recovery
 
+For lost or damaged data. When PostgreSQL only does not answer, see
+[incident response](incident-response.md#the-database-does-not-answer): a restore would lose sales.
+
 1. Declare the incident; stop the API and worker to prevent further writes: `docker compose stop api worker`.
 2. If the damaged database can still be read, back it up too (`backup-db.sh <other dir>`). It has the sales made
    since the last good backup.

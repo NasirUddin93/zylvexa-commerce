@@ -22,7 +22,8 @@ pnpm dev:storefront           # http://<tenant-slug>.localhost:3200
   its own `TEST_DATABASE_URL`, `TEST_REDIS_URL` and `TEST_GATEWAY_PORT`
 - Full stack in containers: `docker compose --profile app up --build`, then
   http://admin.localhost:8088 and http://demo-shop.localhost:8088
-- Monitoring: `docker compose --profile monitoring up -d` → Prometheus :9090, Grafana :3300
+- Monitoring of the full stack: `docker compose --profile monitoring up -d` → Prometheus :9090, Alertmanager :9093,
+  Grafana :3300 (admin / admin), alerts by email in Mailpit ([more](monitoring.md))
 
 ## Real payment and courier keys
 

@@ -8,6 +8,7 @@ import { AppConfigModule } from './config/config.module';
 import { PrismaModule } from './database/prisma.module';
 import { PrismaService } from './database/prisma.service';
 import { loggerOptions } from './infrastructure/logging';
+import { MetricsModule } from './infrastructure/metrics/metrics.module';
 import { OutboxModule } from './infrastructure/outbox/outbox.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { EntitlementsModule } from './modules/subscriptions/entitlements.module';
@@ -26,6 +27,7 @@ const USAGE = `Subscription invoices, for the people who run the platform.
     AppConfigModule,
     LoggerModule.forRootAsync({ inject: [AppConfigService], useFactory: loggerOptions }),
     PrismaModule,
+    MetricsModule,
     OutboxModule,
     AuditLogsModule,
     EntitlementsModule,

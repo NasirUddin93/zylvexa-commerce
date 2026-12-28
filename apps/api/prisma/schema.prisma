@@ -1980,3 +1980,12 @@ model SubscriptionPayment {
   @@index([status, createdAt])
   @@map("subscription_payments")
 }
+
+/// Backups that succeeded, written by `infrastructure/scripts/backup-db.sh` for the monitoring.
+model BackupRun {
+  finishedAt DateTime @id @default(now()) @map("finished_at") @db.Timestamptz(3)
+  fileName   String   @map("file_name") @db.VarChar(200)
+  sizeBytes  BigInt   @map("size_bytes")
+
+  @@map("backup_runs")
+}

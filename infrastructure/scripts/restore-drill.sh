@@ -26,7 +26,7 @@ rules() {
 
 contents "$LIVE" > "$DIR/before"
 SECONDS=0
-"$SCRIPTS/backup-db.sh" "$DIR"
+BACKUP_RECORD=no "$SCRIPTS/backup-db.sh" "$DIR"
 echo "Backup: $SECONDS s, $(du -h "$DIR"/*.dump* | cut -f1)"
 contents "$LIVE" > "$DIR/after"
 SECONDS=0

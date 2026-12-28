@@ -124,12 +124,25 @@ services:
       dockerfile: apps/api/Dockerfile
     command: ['node', 'dist/worker.js']
     restart: unless-stopped
-    environment: *api-env
+    environment:
+      <<: *api-env
+      WORKER_METRICS_PORT: 9464
     depends_on:
       migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:9464/metrics').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 384M }
@@ -167,19 +180,72 @@ services:
   prometheus:
     profiles: ['monitoring']
     image: prom/prometheus:v3.7.3
+    restart: unless-stopped
     volumes:
       - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus-data:/prometheus
     ports:
       - '127.0.0.1:9090:9090'
+
+  # Sends the alerts by email, with the same SMTP server as the application.
+  alertmanager:
+    profiles: ['monitoring']
+    image: prom/alertmanager:v0.29.0
+    restart: unless-stopped
+    configs:
+      - source: alertmanager
+        target: /etc/alertmanager/alertmanager.yml
+      - source: alertmanager-smtp-password
+        target: /etc/alertmanager/smtp-password
+    volumes:
+      - alertmanager-data:/alertmanager
+    ports:
+      - '127.0.0.1:9093:9093'
 
   grafana:
     profiles: ['monitoring']
     image: grafana/grafana:12.3.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
     ports:
       - '127.0.0.1:3300:3000'
     volumes:
       - ./infrastructure/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./infrastructure/monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+configs:
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: '${APP_SMTP_HOST:-mailpit}:${APP_SMTP_PORT:-1025}'
+        smtp_from: '${SMTP_FROM:-Zylvexa Commerce <no-reply@zylvexa.local>}'
+        smtp_auth_username: '${SMTP_USER:-}'
+        smtp_auth_password_file: /etc/alertmanager/smtp-password
+        smtp_require_tls: ${ALERT_SMTP_TLS:-false}
+      route:
+        receiver: email
+        group_by: [alertname]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 12h
+        routes:
+          - matchers: ['severity="critical"']
+            repeat_interval: 1h
+      receivers:
+        - name: email
+          email_configs:
+            - to: '${ALERT_EMAIL:-alerts@zylvexa.local}'
+              send_resolved: true
+  alertmanager-smtp-password:
+    content: '${SMTP_PASSWORD:-}'
 
 volumes:
   postgres-data:
   redis-data:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

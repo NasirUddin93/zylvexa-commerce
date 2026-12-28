@@ -3,6 +3,9 @@
 How it works: [online payments](../architecture/payments.md). Money is recorded only after the provider
 confirms it, so **never edit `payments`, `order_payments` or `refunds` by hand**.
 
+**Alerts**: `ProviderUnavailable`, `OnlinePaymentsFailing`, and `ItemsStuck` for `payments`, `unpaid_orders` and
+`subscription_payments` ([all alerts](../deployment/monitoring.md#alerts)).
+
 ## Shoppers cannot pay
 
 1. Look in the API log for `Online payment failed to start`; it gives the reason.

@@ -22,6 +22,13 @@ trap 'rm -f "$FILE.partial"' EXIT
 in_postgres pg_dump -d "$LIVE" --format=custom --no-owner | encrypt > "$FILE.partial"
 mv "$FILE.partial" "$FILE"
 
+# Tells the monitoring, which raises an alarm when this is too long ago. The backup is good without it, for example
+# when the running version does not have the table yet.
+if [[ "${BACKUP_RECORD:-yes}" == yes ]]; then
+  in_postgres psql -d "$LIVE" -qc "INSERT INTO backup_runs (file_name, size_bytes)
+    VALUES ('$(basename "$FILE")', $(stat -c %s "$FILE"))" || echo "WARNING: the monitoring was not told" >&2
+fi
+
 # Retention: keep 14 days locally (off-site copies follow their own policy).
 find "$OUT_DIR" -name 'zylvexa-*.dump*' -mtime +14 -delete
 echo "Backup written: $FILE"

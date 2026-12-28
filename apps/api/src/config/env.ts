@@ -19,6 +19,8 @@ const csv = z.string().transform((v) =>
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Where Prometheus reads the metrics of the worker. */
+  WORKER_METRICS_PORT: z.coerce.number().int().positive().default(9464),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
   CORS_ORIGINS: csv.prefault(''),

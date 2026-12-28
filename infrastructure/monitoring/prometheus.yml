@@ -1,7 +1,17 @@
 global:
   scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - alert-rules.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
 scrape_configs:
   - job_name: zylvexa-api
     metrics_path: /api/metrics
     static_configs:
       - targets: ['api:4000']
+  - job_name: zylvexa-worker
+    static_configs:
+      - targets: ['worker:9464']
