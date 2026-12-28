@@ -25,6 +25,7 @@
     "db:migrate": "pnpm --filter @zylvexa/api prisma:migrate",
     "db:deploy": "pnpm --filter @zylvexa/api prisma:deploy",
     "db:seed": "pnpm --filter @zylvexa/api prisma:seed",
+    "db:studio": "pnpm --filter @zylvexa/api prisma:studio",
     "infra:up": "docker compose up -d postgres redis mailpit",
     "infra:down": "docker compose down"
   },

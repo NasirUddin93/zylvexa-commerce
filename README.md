@@ -14,10 +14,12 @@ own online store.
 >
 > SSLCommerz and Steadfast are only tested against local stand-ins so far.
 >
-> Not built yet: guest checkout, and of Phase 8 everything but the
-> [browser tests](docs/deployment/local-development.md#browser-tests), the
-> [load tests](docs/deployment/load-testing.md) and the [restore drill](docs/deployment/backup-restore.md):
-> more monitoring, incident procedures, a rollback drill and the deployment itself.
+> Not built yet: guest checkout, and of Phase 8 a rollback drill and the deployment
+> itself. The [browser tests](docs/deployment/local-development.md#browser-tests),
+> [load tests](docs/deployment/load-testing.md), [restore drill](docs/deployment/backup-restore.md),
+> [monitoring](docs/deployment/monitoring.md) and [incident procedure](docs/runbooks/incident-response.md) exist.
+
+**বাংলায় সম্পূর্ণ গাইড** (architecture, setup, database, run, ব্যবহার, API): [docs/guide-bn.md](docs/guide-bn.md)
 
 ## Stack
 
@@ -85,7 +87,7 @@ pnpm test:load           # sign-ins, product pages, checkouts and tills under lo
 
 ```bash
 docker compose --profile app up --build        # migrate + api + worker + admin + storefront + nginx (:8088)
-docker compose --profile monitoring up -d      # prometheus :9090, grafana :3300
+docker compose --profile monitoring up -d      # prometheus :9090, alertmanager :9093, grafana :3300
 ```
 
 See [`docs/deployment/local-development.md`](docs/deployment/local-development.md) and

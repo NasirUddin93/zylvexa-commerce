@@ -34,7 +34,7 @@ Zylvexa is a multi-tenant SaaS commerce platform built as a **modular monolith**
 ## Asynchronous work
 
 State changes that need side effects write an **outbox event in the same transaction**
-(`OutboxService.add`). The worker's `OutboxRelayService` claims pending rows with
+(`OutboxService.publish`). The worker's `OutboxRelayService` claims pending rows with
 `FOR UPDATE SKIP LOCKED` and enqueues BullMQ jobs with `jobId = eventId`, so delivery is
 at-least-once and enqueueing is idempotent. Processors record a `NotificationLog` row to make the
 actual send idempotent. Jobs that exhaust their retries are copied to `dead-letter-queue`.
@@ -43,6 +43,7 @@ actual send idempotent. Jobs that exhaust their retries are copied to `dead-lett
 
 Phases 0–2 of the plan (foundation; auth, tenants, RBAC, branches, audit; catalog and inventory ledger),
 Phase 3 purchasing, Phase 4 point of sale, Phase 5 online orders, and Phase 6 online payments, refunds, couriers and returns.
-Phase 7 has its [reports](reports.md) and [subscriptions](subscriptions.md). Of Phase 8 only the
+Phase 7 has its [reports](reports.md) and [subscriptions](subscriptions.md). Of Phase 8 the
 [browser tests](../deployment/local-development.md#browser-tests), the
-[load tests](../deployment/load-testing.md) and the [restore drill](../deployment/backup-restore.md) exist yet.
+[load tests](../deployment/load-testing.md), the [restore drill](../deployment/backup-restore.md), the
+[monitoring](../deployment/monitoring.md) and the [incident procedure](../runbooks/incident-response.md) exist.

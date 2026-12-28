@@ -10,13 +10,13 @@
 ## Envelopes
 
 ```json
-{ "success": true, "message": "Product created", "data": { }, "meta": { "page": 1, "limit": 20, "total": 42, "totalPages": 3 } }
+{ "success": true, "message": "Product created", "data": { }, "meta": { "page": 1, "pageSize": 20, "total": 42, "totalPages": 3 } }
 { "success": false, "message": "Insufficient stock", "error": { "code": "INSUFFICIENT_STOCK", "details": [], "correlationId": "…" } }
 ```
 
 ## Pagination, filtering, sorting
 
-`?page=1&limit=20` (max 100), plus endpoint-specific filters such as `search`, `status`,
+`?page=1&pageSize=20` (max 100), plus endpoint-specific filters such as `search`, `status`,
 `categoryId`, `warehouseId`, `variantId`. Lists return `meta`.
 
 Every paged query sorts by a unique column last, usually `id`. Otherwise rows with equal values, such as
